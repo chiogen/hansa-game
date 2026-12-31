@@ -1,8 +1,10 @@
 import { goods, hulls, type GoodId, type PortId } from '../content/firstVoyage'
 import { usedSlots, type GameState } from './newGame'
-import type { CommandResult } from './simulation'
+import { storageCapacity, chargeRent } from './warehouse'
+import type { CommandResult } from './commands'
 
 export interface TradeOrder {
+  storage?: 'warehouse' | 'ship'
   shipId: string
   portId: PortId
   side: 'buy' | 'sell'
@@ -44,7 +46,7 @@ export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
   if (ship.location.kind !== 'docked' || ship.location.portId !== portId) {
     return { ok: false, reason: 'Dock at this port to trade.' }
   }
-  if (!Object.hasOwn(goods, good) || (side !== 'buy' && side !== 'sell')) {
+  if (!Object.hasOwn(ship.cargo, good) || (side !== 'buy' && side !== 'sell')) {
     return { ok: false, reason: 'Unknown good or trade action.' }
   }
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
@@ -53,11 +55,13 @@ export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
 
   const buying = side === 'buy'
   const stock = state.stocks[portId][good]
-  const held = ship.cargo[good]
-  const slots = hulls[ship.hullId].capacity - usedSlots(ship.cargo)
+  const depot = order.storage === 'warehouse' ? state.warehouses[portId] : undefined
+  if (order.storage === 'warehouse' && !depot) return { ok: false, reason: 'Rent a warehouse first.' }
+  const held = (depot?.stock ?? ship.cargo)[good]
+  const slots = depot ? storageCapacity(state, portId) - usedSlots(depot.stock) : hulls[ship.hullId].capacity - usedSlots(ship.cargo)
   if (buying && quantity > stock) return { ok: false, reason: 'Not enough in stock.' }
   if (buying && quantity * goods[good].slots > slots) return { ok: false, reason: 'Not enough cargo space.' }
-  if (!buying && quantity > held) return { ok: false, reason: 'Not enough on board.' }
+  if (!buying && quantity > held) return { ok: false, reason: depot ? 'Not enough in storage.' : 'Not enough on board.' }
 
   let total = 0
   let remaining = stock
@@ -68,14 +72,14 @@ export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
   if (buying && total > state.cash) return { ok: false, reason: `You need ${total - state.cash} more coins.` }
 
   // Allocate the average cost in whole coins. The last sale takes the remainder.
-  const costBasis = buying ? total : Math.round(ship.cargoCost[good] * quantity / held)
+  const costBasis = buying ? total : Math.round((depot?.cost ?? ship.cargoCost)[good] * quantity / held)
   const freeSlots = slots + (buying ? -quantity : quantity) * goods[good].slots
   const nextPrice = buying && remaining === 0 ? null : unitPrice(good, remaining, side)
   return { ok: true, total, costBasis, freeSlots, nextPrice }
 }
 
 export function maxQuantity(state: GameState, order: TradeOrder) {
-  const limit = order.side === 'buy' ? hulls[state.ship.hullId].capacity : state.ship.cargo[order.good]
+  const limit = order.storage === 'warehouse' ? storageCapacity(state, order.portId) : hulls[state.ship.hullId].capacity
   let quantity = 0
   while (quantity < limit && quoteTrade(state, { ...order, quantity: quantity + 1 }).ok) quantity++
   return quantity
@@ -89,22 +93,27 @@ export function executeTrade(state: GameState, { order, expectedTotal }: TradeCo
 
   const { portId, good, side, quantity } = order
   const direction = side === 'buy' ? 1 : -1
-  const cash = state.cash - direction * total
-  const { cargo, cargoCost } = state.ship
+  const settled = chargeRent({ ...state, cash: state.cash - direction * total }, 0)
+  const depot = order.storage === 'warehouse' ? state.warehouses[portId] : undefined
+  const inventory = { ...(depot?.stock ?? state.ship.cargo) }
+  const cost = { ...(depot?.cost ?? state.ship.cargoCost) }
+  inventory[good] += direction * quantity
+  cost[good] += direction * costBasis
   const stock = { ...state.stocks[portId] }
   stock[good] -= direction * quantity
-  const entry = { ...order, date: state.date, tick: state.tick, total, costBasis, cashAfter: cash }
+  const need = state.unmetDemand[portId]
+  const credit = side === 'sell' ? Math.min(quantity, need[good]) : 0
+  const town = state.towns[portId]
+  const entry = { ...order, date: state.date, tick: state.tick, total, costBasis, cashAfter: settled.cash }
 
   return {
     ok: true,
     state: {
-      ...state,
-      cash,
-      ship: {
-        ...state.ship,
-        cargo: { ...cargo, [good]: cargo[good] + direction * quantity },
-        cargoCost: { ...cargoCost, [good]: cargoCost[good] + direction * costBasis },
-      },
+      ...settled,
+      towns: credit ? { ...state.towns, [portId]: { ...town, reputation: town.reputation + credit } } : state.towns,
+      unmetDemand: credit ? { ...state.unmetDemand, [portId]: { ...need, [good]: need[good] - credit } } : state.unmetDemand,
+      ship: depot ? state.ship : { ...state.ship, cargo: inventory, cargoCost: cost },
+      warehouses: depot ? { ...state.warehouses, [portId]: { ...depot, stock: inventory, cost } } : state.warehouses,
       stocks: { ...state.stocks, [portId]: stock },
       reports: { ...state.reports, [portId]: { date: state.date, stock: { ...stock } } },
       ledger: [...state.ledger, entry],

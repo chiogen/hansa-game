@@ -1,9 +1,9 @@
 import grain from './grain.svg'
 import lumber from './lumber.svg'
-import { goods, type GoodId } from '../content/firstVoyage'
+import salt from './salt.svg'
 
-export const goodIcons = { grain, lumber }
-export const goodIds = Object.keys(goods) as GoodId[]
+export const goodIcons = { grain, lumber, salt }
+export { goodIds } from '../content/firstVoyage'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
 

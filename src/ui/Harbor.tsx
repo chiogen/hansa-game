@@ -1,10 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { GameWindow } from './GameWindow'
+import type { BuildCommand } from '../sim/town'
+import { warehousePlan } from '../content/town'
+import type { Panel } from '../app/main'
+import type { Bindings } from '../app/bindings'
 import type { Selection } from '../world/chart'
 import {
-  Anchor, BookOpen, CalendarDays, Coins, Compass, Landmark, Map, PackageOpen, Pause, Play, Plus, Sailboat, Scale, ScrollText, StepForward, UsersRound, Waves,
+  Anchor, BookOpen, CalendarDays, Coins, Compass, Landmark, Map, Menu, Route, Warehouse, PackageOpen, Pause, Play, Plus, Sailboat, Scale, ScrollText, StepForward, UsersRound, Waves,
 } from 'lucide-react'
-import { goods, hulls, lanes, ports, type PortId } from '../content/firstVoyage'
+import { coastalTrade, firstVoyage, goods, hulls, lanes, ports, type PortId, type Scenario } from '../content/firstVoyage'
 import { usedSlots, type GameState } from '../sim/newGame'
 import { arrivalTime, departures, ticksPerDay, voyageSummary, voyageTicks, type GameEvent } from '../sim/simulation'
 import { speeds, type Speed } from '../app/clock'
@@ -12,9 +16,10 @@ import { unitPrice, type TradeCommand } from '../sim/trade'
 import { LedgerWindow, TradeWindow } from './Trading'
 import { GameDate, goodIcons, goodIds } from './market'
 
+const Town = lazy(() => import('./Town').then(module => ({ default: module.Town })))
 const BalticMap = lazy(() => import('./BalticMap').then(module => ({ default: module.BalticMap })))
 
-function Vessel({ game }: { game: GameState }) {
+function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel) => void }) {
   const [showLedger, setShowLedger] = useState(false)
   const { ship } = game
   const latest = game.ledger.at(-1)
@@ -43,9 +48,13 @@ function Vessel({ game }: { game: GameState }) {
           )}
         </div>
         <div className="hold">
-          <span>{used === 0 ? 'Hold empty' : goodIds.filter(id => ship.cargo[id])
+          <span>{used === 0 ? 'Hold empty' : goodIds(ship.cargo).filter(id => ship.cargo[id])
             .map(id => ship.cargo[id] + ' ' + goods[id].name).join(', ')}</span>
           <button onClick={() => setShowLedger(true)}><BookOpen /> Ledger</button>
+        </div>
+        <div className="ship-actions">
+          <button onClick={() => onPanel('storage')}><Warehouse /> Warehouses</button>
+          <button onClick={() => onPanel('route')}><Route /> Trade route{game.route && (game.route.active ? ' · On' : ' · Off')}</button>
         </div>
         {latest && <p role="status" className="receipt">
           {latest.side === 'buy' ? 'Bought' : 'Sold'} {latest.quantity} {goods[latest.good].name.toLowerCase()} for {latest.total} coins
@@ -82,7 +91,7 @@ function MarketReports({ reports }: { reports: GameState['reports'] }) {
           </tr>
         </thead>
         <tbody>
-          {goodIds.map(good => (
+          {goodIds(reports.lubeck.stock).map(good => (
             <tr key={good}>
               <th scope="row"><img alt="" src={goodIcons[good]} />{goods[good].name}</th>
               {portIds.map(id => {
@@ -184,15 +193,21 @@ function DiagnosticJourney({ game, events, error, onSail, onTrading }: JourneyPr
   )
 }
 
-function PortDetails({ game, portId, close }: { game: GameState, portId: PortId, close: () => void }) {
+function PortDetails({ game, portId, close, enter }: { game: GameState, portId: PortId, close: () => void, enter: () => void }) {
   const town = ports[portId]
   const report = game.reports[portId]
+  if (!report) return <GameWindow title={town.name} onClose={close} help="Sail to this harbor to discover its market.">
+    <div className="port-details"><p>Unvisited port. Dock here to see prices and production.</p></div>
+  </GameWindow>
   return (
     <GameWindow title={town.name} onClose={close}
       help="Reports refresh when your ship docks. Compare daily production with local consumption to find demand.">
       <div className="port-details">
+        <p>Reputation · {game.towns[portId].reputation} · {game.towns[portId].reputation >= warehousePlan.reputation
+          ? 'Warehouse permit granted' : 'Fill shortages to earn a permit at ' + warehousePlan.reputation + ' points.'}</p>
+        <button className="new-game" onClick={enter}><Landmark /> Visit {town.name}</button>
         <p>Market report from <GameDate date={report.date} /></p>
-        {goodIds.map(id => (
+        {goodIds(game.ship.cargo).map(id => (
           <section key={id}>
             <h3><img src={goodIcons[id]} alt="" />{goods[id].name}</h3>
             <dl className="quote">
@@ -222,7 +237,7 @@ function Passage({ game, events, error, onSail }: Omit<JourneyProps, 'onTrading'
           <span>Arrival <GameDate date={eta.date} /> · {eta.time}</span>
         </div>
         <progress aria-label="Voyage progress" value={location.elapsedTicks} max={voyageTicks(location.laneId)} />
-        <small>Dock to trade or set a new destination.</small>
+        <small>{game.route?.active ? 'Automatic route · Take manual control in Trade route.' : 'Dock to trade or set a new destination.'}</small>
       </div>
     )
   }
@@ -270,35 +285,46 @@ interface HarborProps extends JourneyProps, TimeControlsProps {
   fraction: () => number
   trading: boolean
   onTrade: (command: TradeCommand) => void
-  onRestart: () => void
+  onBuild: (command: BuildCommand) => void
+  bindings: Bindings
+  onPanel: (panel: Panel) => void
+  onRestart: (scenario: Scenario) => void
   onConfirming: (open: boolean) => void
 }
 
 export function Harbor({
-  game, events, error, onSail, trading, onTrade, onTrading, onRestart, onConfirming, fraction, ...controls
+  game, events, error, onSail, trading, onTrade, onBuild, onTrading, onRestart, onConfirming, fraction, bindings, onPanel, ...controls
 }: HarborProps) {
   const [selected, select] = useState<Selection>('ship')
+  const [visiting, setVisiting] = useState<PortId>()
   const [details, setDetails] = useState(false)
+  const [scenario, setScenario] = useState<Scenario>(firstVoyage)
+  const sandbox = game.scenarioId === coastalTrade.id
   const [restart, setRestart] = useState(false)
   const [diagnostic, setDiagnostic] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const { location } = game.ship
-  const focused = selected === 'ship'
-    ? (location.kind === 'docked' ? location.portId : location.destination) : selected
+  const focused = visiting ?? (selected === 'ship'
+    ? (location.kind === 'docked' ? location.portId : location.destination) : selected)
   const canTrade = location.kind === 'docked' && location.portId === focused
-  const tradeReason = canTrade ? 'Trade (T)' : 'Dock in ' + ports[focused].name + ' to trade.'
-  const plain = diagnostic || unavailable
+  const tradeReason = canTrade ? 'Trade (' + bindings.trade.toUpperCase() + ')' : 'Dock in ' + ports[focused].name + ' to trade.'
+  const plain = !visiting && (diagnostic || unavailable)
+  function enter() {
+    setDetails(false)
+    setVisiting(focused)
+    window.scrollTo(0,0)
+  }
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== 't' || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      if (event.key.toLowerCase() !== bindings.trade || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
         document.querySelector('dialog[open]') || (event.target instanceof HTMLElement &&
         (event.target.isContentEditable || event.target.matches('input, textarea, select')))) return
       if (canTrade) onTrading(true)
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [canTrade, onTrading])
+  }, [canTrade, onTrading, bindings])
 
   function sail(destination: PortId) {
     select('ship')
@@ -328,36 +354,44 @@ export function Harbor({
             {plain ? <strong>{ports[focused].name}</strong> : <h1>{ports[focused].name}</h1>}
             {!plain && <button className="trade-action" title={tradeReason} disabled={!canTrade}
               aria-label={canTrade ? 'Trade' : tradeReason} onClick={() => onTrading(true)}>
-              <Scale />Trade <kbd>T</kbd>
+              <Scale />Trade <kbd>{bindings.trade.toUpperCase()}</kbd>
             </button>}
           </div>
           <div className="company">
             <div className="readout"><Coins />{game.cash} coins</div>
             <button className="new-game" onClick={() => showRestart(true)}><Plus /> New Game</button>
+            <button className="menu-toggle" title="Saves and settings" aria-label="Game menu" onClick={() => onPanel('menu')}><Menu /></button>
           </div>
         </div>
       </header>
       <main>
-        {plain ? (
+        {visiting ? (
+          <Suspense fallback={<p>Drawing the waterfront…</p>}>
+            <Town game={game} portId={visiting} running={!controls.paused && !restart} speed={controls.speed}
+              leave={() => { setVisiting(undefined); select('ship') }}
+              storage={() => onPanel('storage')} build={onBuild} error={error} />
+          </Suspense>
+        ) : plain ? (
           <DiagnosticJourney game={game} events={events} error={error} onSail={sail} onTrading={onTrading} />
         ) : (
-          <section className="overworld" aria-label="Overworld">
+          <section className={sandbox ? 'overworld sandbox' : 'overworld'} aria-label="Overworld">
             <Suspense fallback={<div className="chart-loading">Drawing the Baltic coast…</div>}>
-              <BalticMap ship={game.ship} selected={selected} fraction={fraction} running={!controls.paused && !restart}
+              <BalticMap ship={game.ship} bindings={bindings} sandbox={sandbox} selected={selected} fraction={fraction} running={!controls.paused && !restart}
                 onSelect={select} onUnavailable={() => setUnavailable(true)} />
             </Suspense>
             <div className="map-brand"><Compass /> Hansa</div>
+            {game.reports[focused] && <button className="enter-town" onClick={enter}><Landmark /> Enter town</button>}
             <Passage game={game} events={events} error={trading ? undefined : error} onSail={sail} />
             {!canTrade && location.kind === 'docked' && <p className="map-notice" role="status">{tradeReason}</p>}
           </section>
         )}
-        {details && <PortDetails game={game} portId={focused} close={() => setDetails(false)} />}
+        {details && <PortDetails game={game} portId={focused} enter={enter} close={() => setDetails(false)} />}
         {trading && location.kind === 'docked' && (
           <TradeWindow game={game} portId={location.portId} error={error}
             paused={controls.paused} onPause={controls.onPause} onTrade={onTrade} onClose={() => onTrading(false)} />
         )}
         <div className="wrap ledger">
-          <Vessel game={game} />
+          <Vessel game={game} onPanel={onPanel} />
           <MarketReports reports={game.reports} />
           {events.map(event => event.type === 'shortage' && (
             <p role="status" key={event.good}>
@@ -365,22 +399,26 @@ export function Harbor({
             </p>
           ))}
         </div>
-        <div className="wrap chart-guide">
+        {!visiting && <div className="wrap chart-guide">
           {unavailable ? 'WebGL 2 unavailable. Using the harbor view.' : <>
-            {!plain && <span>WASD or drag to pan · Wheel to zoom · Select a port or ship · T to trade</span>}
+            {!plain && <span>{(bindings.north + bindings.west + bindings.south + bindings.east).toUpperCase()} or drag to pan · Wheel to zoom · {bindings.trade.toUpperCase()} to trade</span>}
             {import.meta.env.DEV && <button onClick={() => { select('ship'); setDiagnostic(!diagnostic) }}>
               <Map />{plain ? 'Show map' : 'Harbor view'}
             </button>}
           </>}
-        </div>
+        </div>}
       </main>
       {restart && <GameWindow title="Start a new game?" onClose={() => showRestart(false)}
         help="Starting again replaces the current campaign, including the ship, cargo and ledger.">
         <div className="restart">
-          <p>Your current game will be reset to the first day.</p>
+          <p>Choose a scenario. Starting replaces unsaved progress.</p>
+          <label><input type="radio" name="scenario" checked={scenario.id === firstVoyage.id}
+            onChange={() => setScenario(firstVoyage)} /> First voyage · Lübeck and Rostock</label>
+          <label><input type="radio" name="scenario" checked={scenario.id === coastalTrade.id}
+            onChange={() => setScenario(coastalTrade)} /> Coastal trade · Discover Wismar and salt</label>
           <div>
             <button onClick={() => showRestart(false)}>Cancel</button>
-            <button className="new-game" onClick={onRestart}>Start new game</button>
+            <button className="new-game" onClick={() => onRestart(scenario)}>Start new game</button>
           </div>
         </div>
       </GameWindow>}

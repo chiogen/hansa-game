@@ -3,10 +3,10 @@ export type Speed = typeof speeds[number]
 
 // Keep fractional simulation time across speed changes and pauses. A delayed
 // timeout can advance several ticks, but only whole ticks enter the simulation.
-export function createClock(advance: (ticks: number) => void) {
+export function createClock(advance: (ticks: number) => void, initialFraction = 0) {
   let rate: Speed | 0 = 0
   let previous = 0
-  let remainder = 0
+  let remainder = initialFraction * 1000
   let timer: ReturnType<typeof setTimeout>
 
   function flush() {

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { coastline, harbors, lanePoint } from './coast'
 import { merchantCog } from './cog'
+import type { Bindings } from '../app/bindings'
 import type { PortId } from '../content/firstVoyage'
 import type { ShipLocation } from '../sim/newGame'
 import { voyageTicks } from '../sim/simulation'
@@ -10,10 +11,11 @@ export type ChartState = {
   location: ShipLocation
   selected: Selection
   running: boolean
+  bindings: Bindings
   fraction: () => number
 }
 
-export function createChart(canvas: HTMLCanvasElement, labels: Record<Selection, HTMLElement>, initial: ChartState) {
+export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Selection, 'wismar'>, HTMLElement> & { wismar?: HTMLElement }, initial: ChartState) {
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) return null
   const renderer = new THREE.WebGLRenderer({ canvas, context })
@@ -35,13 +37,13 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Selection,
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.12, 48),
     new THREE.MeshBasicMaterial({ color: '#ffe098' }))
   ring.rotation.x = -Math.PI / 2
-  scene.add(sun, new THREE.HemisphereLight('#fffaff', '#a8bbce', 1.65), coastline(), ship, ring)
+  scene.add(sun, new THREE.HemisphereLight('#fffaff', '#a8bbce', 1.65), coastline(!!labels.wismar), ship, ring)
 
-  const path = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 101 }, (_, i) => lanePoint(i / 100)))
+  let drawnLane = ''
+  const path = new THREE.BufferGeometry()
   const route = new THREE.Line(path, new THREE.LineDashedMaterial({
     color: '#ffefac', dashSize: 0.21, gapSize: 0.14,
   }))
-  route.computeLineDistances()
   scene.add(route)
 
   let state = initial
@@ -68,27 +70,32 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Selection,
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const { location, selected } = state
-    let along = 0
-    if (location.kind === 'sailing') {
-      lastFraction = state.fraction()
-      const t = (location.elapsedTicks + lastFraction) / voyageTicks(location.laneId)
-      along = location.origin === 'lubeck' ? t : 1 - t
-    } else {
-      along = location.portId === 'lubeck' ? 0 : 1
+    const moving = location.kind === 'sailing'
+    const origin = moving ? location.origin : location.portId
+    const destination = moving ? location.destination : location.portId
+    lastFraction = state.fraction()
+    const along = moving ? (location.elapsedTicks + lastFraction) / voyageTicks(location.laneId) : 0
+    const westbound = moving ? harbors[destination].berth[0] < harbors[origin].berth[0] : origin === 'rostock'
+    if (moving && drawnLane !== origin + destination) {
+      drawnLane = origin + destination
+      path.setFromPoints(Array.from({ length: 101 }, (_, i) => lanePoint(origin, destination, i / 100)))
+      path.computeBoundingSphere()
+      route.computeLineDistances()
     }
-    const westbound = location.kind === 'sailing' ? location.destination === 'lubeck' : location.portId === 'rostock'
-    ship.position.copy(lanePoint(along))
+    ship.position.copy(lanePoint(origin, destination, along))
     ship.scale.set(westbound ? -1 : 1, 1, 1).multiplyScalar(Math.max(1, 26 / scale))
     ring.position.copy(ship.position)
     ring.scale.setScalar(Math.abs(ship.scale.x))
     ring.visible = selected === 'ship'
     route.visible = selected === 'ship' && location.kind === 'sailing'
     const segment = Math.round(along * 100)
-    path.setDrawRange(westbound ? 0 : segment, westbound ? segment + 1 : 101 - segment)
-    for (const id of ['lubeck', 'rostock'] as const) {
+    path.setDrawRange(segment, 101 - segment)
+    for (const id of ['lubeck', 'rostock', 'wismar'] as const) {
+      const label = labels[id]
+      if (!label) continue
       const [tx, tz] = harbors[id].town
-      position(labels[id], new THREE.Vector3(tx, 0, tz + 1.9))
-      labels[id].style.setProperty('--hit', Math.max(42, 3 * scale) + 'px')
+      position(label, new THREE.Vector3(tx, 0, tz + 1.9))
+      label.style.setProperty('--hit', Math.max(42, 3 * scale) + 'px')
     }
     position(labels.ship, ship.position.clone().add(new THREE.Vector3(0, 3 * ship.scale.y, 0)))
     labels.ship.style.setProperty('--hit', Math.max(50, 2.15 * scale) + 'px')
@@ -130,9 +137,13 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Selection,
     event.preventDefault()
     changeZoom(event.deltaY < 0 ? 1.12 : 1 / 1.12, event.offsetX - width/2, event.offsetY - height/2)
   }
+  function keyFor(event: KeyboardEvent) {
+    const { north, south, east, west } = state.bindings
+    return ({ [north]: 'w', [south]: 's', [east]: 'd', [west]: 'a' })[event.key.toLowerCase()]
+  }
   function keydown(event: KeyboardEvent) {
-    const key = event.key.toLowerCase()
-    if (!['w','a','s','d'].includes(key) || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
+    const key = keyFor(event)
+    if (!key || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
     if (!keys.has(key)) {
       keys.add(key)
       const step = 10 / scale
@@ -145,7 +156,7 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Selection,
       requestFrame()
     }
   }
-  function keyup(event: KeyboardEvent) { keys.delete(event.key.toLowerCase()) }
+  function keyup(event: KeyboardEvent) { keys.delete(keyFor(event)) }
   function blur() { keys.clear() }
   function down(event: PointerEvent) { canvas.setPointerCapture(event.pointerId) }
   function drag(event: PointerEvent) {

@@ -62,6 +62,7 @@ test('buy, sail, sell, return with lumber and inspect the ledger', async ({ page
   await page.setViewportSize({ width: 1280, height: 720 })
   await button('Ledger').click()
   await expect(trade).toContainText('Net profit+120 coins')
+  await expect(trade).toContainText('Average net profit per day60.0 coins')
   await expect(trade.getByRole('listitem')).toHaveCount(4)
 })
 

@@ -1,52 +1,19 @@
+import { scenery, type Point } from './scenery'
 import * as THREE from 'three'
 import type { PortId } from '../content/firstVoyage'
 
 // Chart coordinates are in the XZ plane, with north along negative Z.
 export const harbors = {
   lubeck: { town: [-9, 1.65], berth: [-5.7, 0.1] },
+  wismar: { town: [0.1, 3.65], berth: [-3.2, 1.35] },
   rostock: { town: [9, 0.1], berth: [5.7, -1.15] },
 } as const satisfies Record<PortId, { town: [number, number], berth: [number, number] }>
 
-export function lanePoint(fraction: number) {
-  const [x, z] = harbors.lubeck.berth
-  const [endX, endZ] = harbors.rostock.berth
+export function lanePoint(origin: PortId, destination: PortId, fraction: number) {
+  const [x, z] = harbors[origin].berth
+  const [endX, endZ] = harbors[destination].berth
   return new THREE.Vector3(x + (endX - x) * fraction, 0.08,
     z + (endZ - z) * fraction - Math.sin(Math.PI * fraction) * 1.6)
-}
-
-type Point = [number, number, number]
-
-// Batch repeated models into one draw call per primitive.
-function scenery() {
-  const group = new THREE.Group()
-  const shapes = {
-    box: new THREE.BoxGeometry(),
-    pine: new THREE.ConeGeometry(0.5, 1, 7),
-    rock: new THREE.DodecahedronGeometry(0.5),
-    spire: new THREE.ConeGeometry(0.7, 1, 4, 1, false, Math.PI / 4),
-  }
-  const material = new THREE.MeshStandardMaterial({ flatShading: true })
-  type Shape = keyof typeof shapes
-  const batches = new Map<Shape, { matrix: THREE.Matrix4, color: THREE.Color }[]>()
-  function add(shape: Shape, color: string, position: Point, size: Point, angle = 0) {
-    const matrix = new THREE.Matrix4().makeRotationY(angle)
-    matrix.scale(new THREE.Vector3(...size)).setPosition(...position)
-    if (!batches.has(shape)) batches.set(shape, [])
-    batches.get(shape)!.push({ matrix, color: new THREE.Color(color) })
-  }
-  function finish() {
-    for (const [shape, parts] of batches) {
-      const mesh = new THREE.InstancedMesh(shapes[shape], material, parts.length)
-      parts.forEach(({ matrix, color }, index) => {
-        mesh.setMatrixAt(index, matrix)
-        mesh.setColorAt(index, color)
-      })
-      mesh.castShadow = mesh.receiveShadow = true
-      group.add(mesh)
-    }
-    return group
-  }
-  return { add, finish }
 }
 
 // Land, sand, foam and shallow water share a single continuous shoreline.
@@ -57,14 +24,17 @@ const shore = [
   [9,-1.1], [10,-1.7], [12,-1.6], [13,-2.8], [15,-2.6], [17,-4.6], [44,-2],
 ]
 
-function coastZ(x: number) {
+function shoreHeight(x: number) {
   const i = shore.findIndex(([end]) => end > x)
   const [left, a] = shore[i - 1]
   const [right, b] = shore[i]
   return a + (b - a) * (x - left) / (right - left) + 0.13 * Math.sin(x * 5)
 }
 
-export function coastline() {
+export function coastline(sandbox: boolean) {
+  function coastZ(x: number) {
+    return sandbox && Math.abs(x) < 3.8 ? Math.min(shoreHeight(x), 2.45 + 0.12 * Math.sin(x * 3)) : shoreHeight(x)
+  }
   let seed = 1370
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -115,7 +85,7 @@ export function coastline() {
   for (let i = 0; i < 1400; i++) {
     const x = random() * 54 - 27
     const z = random() * 15 - 5
-    if (z < coastZ(x) + 0.58 || Math.abs(Math.abs(x) - 9) < 2.3) continue
+    if ((sandbox && Math.abs(x) < 2.3) || z < coastZ(x) + 0.58 || Math.abs(Math.abs(x) - 9) < 2.3) continue
     if (Math.sin(x * 1.4) + Math.cos(z * 2) + random() > 0.44) tree(x, z, 0.25)
   }
   for (let i = 0; i < 250; i++) {
@@ -137,6 +107,7 @@ export function coastline() {
   }
 
   for (const { town: [x,z], berth } of Object.values(harbors)) {
+    if (!sandbox && x === harbors.wismar.town[0]) continue
     const inward = Math.sign(-x)
     const timber = '#694730'
     add('box', '#c4ae79', [x, 0.26, z + 0.53], [3.5, 0.04, 1.85])

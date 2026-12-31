@@ -1,10 +1,13 @@
-import { goods, hulls, lanes, ports, type GoodId, type LaneId, type PortId } from '../content/firstVoyage'
+import { goodIds, lanes, ports, ticksPerDay, type GoodId, type LaneId, type PortId } from '../content/firstVoyage'
 import type { GameState, ShipLocation } from './newGame'
-import { executeTrade, type TradeCommand } from './trade'
+import { applyDirectCommand, type DirectCommand, type CommandResult } from './commands'
+import { configureRoute, processStop, type RouteCommand } from './routes'
+import { chargeRent, dailyRent } from './warehouse'
+import { buildWarehouse, openWarehouses, type BuildCommand } from './town'
 
-export const ticksPerDay = 30
+export { ticksPerDay }
 
-export type Command = { type: 'sail', destination: PortId } | TradeCommand
+export type Command = DirectCommand | RouteCommand | BuildCommand
 export type GameEvent =
   | { type: 'arrival', portId: PortId }
   | { type: 'shortage', portId: PortId, good: GoodId, missing: number }
@@ -13,48 +16,19 @@ export function voyageTicks(laneId: LaneId) {
   return lanes[laneId].days * ticksPerDay
 }
 
-export function departures(state: GameState): { laneId: LaneId, destination: PortId }[] {
-  const { location } = state.ship
-  if (location.kind !== 'docked') return []
-
-  return state.knownLanes.flatMap(laneId => {
-    const endpoints = lanes[laneId].ports
-    const destination = endpoints.find(port => port !== location.portId)
-    if (!destination || !endpoints.includes(location.portId)) return []
-    return [{ laneId, destination }]
-  })
-}
-
-export type CommandResult = { ok: true, state: GameState } | { ok: false, reason: string }
+export { departures, type CommandResult } from './commands'
 
 export function applyCommand(state: GameState, command: Command): CommandResult {
-  if (command.type === 'trade') return executeTrade(state, command)
-  const { ship } = state
-  if (ship.location.kind !== 'docked') return { ok: false, reason: 'Already at sea.' }
-  if (ship.crew < hulls[ship.hullId].requiredCrew) {
-    return { ok: false, reason: 'Hire a full crew before sailing.' }
-  }
-  const route = departures(state).find(route => route.destination === command.destination)
-  if (!route) return { ok: false, reason: 'No known lane to that port.' }
-
-  const location: ShipLocation = {
-    kind: 'sailing',
-    origin: ship.location.portId,
-    ...route,
-    elapsedTicks: 0,
-  }
-  const voyage = {
-    origin: location.origin, destination: location.destination, departureDate: state.date,
-    cargoCost: Object.values(ship.cargoCost).reduce((sum, cost) => sum + cost, 0),
-    ledgerStart: state.ledger.length, openingExpenses: state.operatingCosts,
-  }
-  return { ok: true, state: { ...state, voyage, ship: { ...ship, location } } }
+  if (command.type === 'startRoute' || command.type === 'pauseRoute') return configureRoute(state, command)
+  if (state.route?.active) return { ok: false, reason: 'Take manual control first.' }
+  if (command.type === 'buildWarehouse') return buildWarehouse(state, command)
+  return applyDirectCommand(state, command)
 }
 
 export function voyageSummary(state: GameState) {
   const { voyage } = state
   if (!voyage) return null
-  const sales = state.ledger.slice(voyage.ledgerStart).filter(entry => entry.side === 'sell')
+  const sales = state.ledger.slice(voyage.ledgerStart).filter(entry => entry.side === 'sell' && entry.storage !== 'warehouse')
   const revenue = sales.reduce((sum, entry) => sum + entry.total, 0)
   const costOfSales = sales.reduce((sum, entry) => sum + entry.costBasis, 0)
   const expenses = state.operatingCosts - voyage.openingExpenses
@@ -84,7 +58,7 @@ function updateMarkets(state: GameState, events: GameEvent[]) {
   const unmetDemand = structuredClone(state.unmetDemand)
   for (const portId of Object.keys(next) as PortId[]) {
     const port = ports[portId]
-    for (const good of Object.keys(goods) as GoodId[]) {
+    for (const good of goodIds(next[portId])) {
       const available = next[portId][good] + port.production[good]
       const balance = available - port.consumption[good]
       next[portId][good] = Math.max(0, balance)
@@ -99,13 +73,14 @@ export function advanceTick(state: GameState): { state: GameState, events: GameE
   const events: GameEvent[] = []
   const tick = state.tick + 1
   const location = moveShip(state.ship.location, events)
-  const next = { ...state, tick, ship: { ...state.ship, location } }
+  let next = { ...state, tick, ship: { ...state.ship, location } }
 
   if (tick % ticksPerDay === 0) {
     const date = new Date(state.date)
     date.setUTCDate(date.getUTCDate() + 1)
     next.date = date.toISOString().slice(0, 10)
     Object.assign(next, updateMarkets(state, events))
+    next = chargeRent(next, dailyRent * Object.values(next.warehouses).filter(depot => depot.rented).length)
   }
 
   // Even a midnight arrival observes the updated market. Remote reports stay dated.
@@ -117,5 +92,10 @@ export function advanceTick(state: GameState): { state: GameState, events: GameE
     }
   }
 
+  next = openWarehouses(next)
+  if (state.route && !state.route.active && state.ship.location.kind === 'docked') {
+    next.route = { ...state.route, idleTicks: state.route.idleTicks + 1 }
+  }
+  if (next.route?.active && location.kind === 'docked') next = processStop(next)
   return { state: next, events }
 }

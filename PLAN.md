@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Steps 1–4 are implemented. The first voyage runs on a two-port map. Automated checks cover map controls, market reports, the full trading loop and voyage accounting. The first-time player playtest below is still open. Next is [step 5](#step-5--let-a-player-keep-a-company), which adds saves, settings and offline support.
+**Current status** — Steps 1–8 are implemented. Discovered ports share a waterfront layout with pedestrians and three warehouse lots. The simulation tracks local permits, timed builds and permanent storage. Automated checks cover construction during travel, reloads and migration from the first save format. The first-time player and sandbox playtests still need human feedback. Next is [step 9](#step-9--let-people-and-businesses-drive-the-markets).
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -120,28 +120,28 @@ The player should have enough information to spot the risk. Show how the next un
 
 ## Step 5 — Let a player keep a company
 
-- [ ] Add New Game, Load Game, manual save slots, rotating autosaves and Settings with rebindable controls. Keep the last good save if a write fails.
-- [ ] Store versioned snapshots in IndexedDB. Include scenario version, tick, pending orders, voyage progress, balances, inventories and ledger. Save random generator state when randomness is introduced. Rebuild derived views on load.
-- [ ] Add save export and import with validation. Test unsupported versions and recovery from a damaged save. Add migrations as the schema changes.
-- [ ] Add the PWA manifest, icons and an offline cache for the application and local game assets. Apply updates between sessions.
+- [x] Add New Game, Load Game, manual save slots, rotating autosaves and Settings with rebindable controls. Keep the last good save if a write fails.
+- [x] Store versioned snapshots in IndexedDB. Include scenario version, tick, pending orders, voyage progress, balances, inventories and ledger. Save random generator state when randomness is introduced. Rebuild derived views on load.
+- [x] Add save export and import with validation. Test unsupported versions and recovery from a damaged save. Add migrations as the schema changes.
+- [x] Add the PWA manifest, icons and an offline cache for the application and local game assets. Apply updates between sessions.
 
 **Done when** the player can reload offline halfway through a voyage and reach the same result as an uninterrupted run. Verify save and load again with every later milestone.
 
 ## Step 6 — Add a third port and private storage
 
-- [ ] Create a separate three-port scenario. For example, add Wismar, which needs lumber and exports salt that Lübeck consumes. Show its location, reveal its detailed market on first arrival and allow revisits from the map.
-- [ ] Give the player a choice in Rostock between returning directly with lumber or taking a longer trip via Wismar and bringing salt home. Compare profit per day as well as total profit. Test both a fresh market and one flooded with lumber.
-- [ ] Introduce a port detail screen and a rented warehouse. Keep town inventory, private warehouse stock and ship cargo separate. Give storage a capacity and rental charge.
-- [ ] Support market ↔ ship and market ↔ warehouse trades, plus free ship ↔ warehouse transfers while docked. Preserve cost basis during transfers. Add a stock report across locations.
+- [x] Create a separate three-port scenario. For example, add Wismar, which needs lumber and exports salt that Lübeck consumes. Show its location, reveal its detailed market on first arrival and allow revisits from the map.
+- [x] Give the player a choice in Rostock between returning directly with lumber or taking a longer trip via Wismar and bringing salt home. Compare profit per day as well as total profit. Test both a fresh market and one flooded with lumber.
+- [x] Introduce a port detail screen and a rented warehouse. Keep town inventory, private warehouse stock and ship cargo separate. Give storage a capacity and rental charge.
+- [x] Support market ↔ ship and market ↔ warehouse trades, plus free ship ↔ warehouse transfers while docked. Preserve cost basis during transfers. Add a stock report across locations.
 
 **Done when** the player can stockpile a good, return later and sell it without losing inventory or counting a transfer as income.
 
 ## Step 7 — Automate a route the player already understands
 
-- [ ] Let the player order stops and add buy, sell, load and unload actions. Support quantity limits, maximum purchase price, minimum sale price and warehouse reserves.
-- [ ] Evaluate price limits one unit at a time. Stop before the next unit would violate the limit, available cash, stock, space or reserve. Submit the acceptable quantity as a single trade. Keep manual orders all-or-nothing.
-- [ ] Have automation issue the same commands as the player. Skip an impossible action with a visible reason. Pause a route that cannot sail. Prevent repeated attempts in the same tick.
-- [ ] Show the last trip's result, idle time and skipped orders. Allow editing and taking manual control. Use a trade office and administrator later for standing warehouse policies.
+- [x] Let the player order stops and add buy, sell, load and unload actions. Support quantity limits, maximum purchase price, minimum sale price and warehouse reserves.
+- [x] Evaluate price limits one unit at a time. Stop before the next unit would violate the limit, available cash, stock, space or reserve. Submit the acceptable quantity as a single trade. Keep manual orders all-or-nothing.
+- [x] Have automation issue the same commands as the player. Skip an impossible action with a visible reason. Pause a route that cannot sail. Prevent repeated attempts in the same tick.
+- [x] Show the last trip's result, idle time and skipped orders. Allow editing and taking manual control. Use a trade office and administrator later for standing warehouse policies.
 
 **First route test** — Start in Lübeck with the original two-port scenario. Buy up to ten grain at a maximum of seven coins each. The ship should take four units for 26 coins and leave six slots free. In Rostock, sell at a minimum of 14 coins per unit. All four should sell for 58 coins. Return empty. Compare the ledger to the same orders entered by hand and repeat with a save midway through the voyage.
 
@@ -149,10 +149,10 @@ The player should have enough information to spot the risk. Show how the next un
 
 ## Step 8 — Build one walkable town
 
-- [ ] Open a discovered port as a city scene. Begin with an authored street layout, predefined frontage slots, housing, workshops, a warehouse and a shipyard. Reuse this layout for testing other ports. Generate streets and frontage slots from a town seed when adding more cities.
-- [ ] Track reputation per town. Award it for filling recorded shortages, capped at the outstanding need so buying back and reselling the same cargo cannot repeatedly earn credit. A first local permit unlocks warehouse construction. Display progress and the next requirement.
-- [ ] Add building selection, valid slot highlights, a preview facing the street, placement confirmation, material and cash checks, and a construction timer. Take lumber for the first warehouse from rented storage. Reserve the lot and deduct resources once. Activate capacity only on completion.
-- [ ] Animate a few pedestrians along the street graph. Stop offscreen pedestrian and model updates. Keep daily economic rules identical for all towns so moving the camera cannot affect prices.
+- [x] Open a discovered port as a city scene. Begin with an authored street layout, predefined frontage slots, housing, workshops, a warehouse and a shipyard. Reuse this layout for testing other ports. Generate streets and frontage slots from a town seed when adding more cities.
+- [x] Track reputation per town. Award it for filling recorded shortages, capped at the outstanding need so buying back and reselling the same cargo cannot repeatedly earn credit. A first local permit unlocks warehouse construction. Display progress and the next requirement.
+- [x] Add building selection, valid slot highlights, a preview facing the street, placement confirmation, material and cash checks, and a construction timer. Take lumber for the first warehouse from rented storage. Reserve the lot and deduct resources once. Activate capacity only on completion.
+- [x] Animate a few pedestrians along the street graph. Stop offscreen pedestrian and model updates. Keep daily economic rules identical for all towns so moving the camera cannot affect prices.
 
 **Done when** a warehouse started in one town finishes while the player visits another. A save taken during construction restores its remaining time. An occupied lot cannot be built on twice.
 

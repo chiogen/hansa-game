@@ -1,0 +1,77 @@
+.enter-town, .back-map, .plot {
+  position: absolute;
+  z-index: 2;
+  color: #ffe4ab;
+  border: 1px solid var(--brass);
+  border-radius: 5px;
+  background: #0b1c26f5;
+  box-shadow: 0 3px 12px #08182055;
+  font-weight: 600;
+  gap: 7px;
+}
+.enter-town { top: 16px; right: 20px }
+.back-map { left: 18px; top: 18px }
+.enter-town:hover, .back-map:hover, .plot:hover, .plot[aria-pressed=true] { background: #28444b; color: white }
+.enter-town svg, .district button svg { width: 18px; height: 18px }
+.district {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 26vw, 390px);
+  border-bottom: 1px solid var(--brass);
+  background: #132732;
+}
+.town-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(510px, 100svh - 110px, 810px);
+  overflow: hidden;
+}
+.town-scene canvas { position: absolute; width: 100%; height: 100% }
+.town-scene::after { position: absolute; inset: 0; content: ''; pointer-events: none; box-shadow: inset 0 0 70px #081c2e69 }
+.district-label {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  padding: 45px 0 20px;
+  background: linear-gradient(transparent,#071923cf);
+  font: 600 20px Cinzel, Georgia, serif;
+  color: #ffe5b1;
+  letter-spacing: .08em;
+  text-shadow: 0 1px 5px #071923;
+  text-align: center;
+  pointer-events: none;
+}
+.plot { transform: translate(-50%,-10%); padding: 5px 9px; font-size: 15px; white-space: nowrap; border-color: #e7ffa5 }
+.plot::before { content: ''; position: absolute; bottom: 60%; left: 50%; transform: translateX(-50%); width: var(--lot-width); height: calc(var(--lot-width)*.47) }
+.plot[aria-pressed=true] { color: #132732; background: #ffe0a2; border-color: white }
+.plot[aria-pressed=true] svg { color: inherit }
+.architect { padding: 22px; background: linear-gradient(120deg,#1d3540,#0d1e28); border-left: 1px solid #c9ab72aa }
+.architect h2 { display: flex; align-items: center; gap: 10px; font-size: 21px; margin-bottom: 12px }
+.architect h2 + * { margin-top: 0 }
+.architect h2:not(:first-child), .town-stock { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px }
+.architect p { color: #c1cfd1; line-height: 1.35; margin: 10px 0; font-size: 16px }
+.architect .demand, .architect span { color: var(--gold) }
+.architect [role=alert] { color: #ffba97 }
+.charter, .project, .build-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; justify-content: space-between }
+.project { margin-top: 12px }
+.charter span { font-size: 14px }
+.architect progress { display: block; width: 100%; height: 7px; margin-top: 7px; accent-color: var(--gold) }
+.architect .sail, .architect .new-game { font-size: 16px; justify-content: center; padding: 9px 14px; gap: 8px }
+.architect .sail:disabled { opacity: .58; cursor: not-allowed }
+.town-fallback { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; align-content: center; gap: 10px; padding: 24px; background: #11232d }
+.town-fallback canvas, .town-fallback .plot::before { display: none }
+.town-fallback .plot { position: static; transform: none }
+@media (max-width: 860px) {
+  .district { grid-template-columns: 1fr }
+  .town-scene { min-height: clamp(290px, 66vw, 510px) }
+  .architect { border: 0; padding: 16px }
+  .district-label { font-size: 15px; padding: 24px 0 8px }
+  .back-map { top: 10px; left: 10px; padding: 5px 10px }
+}
+@media (max-width: 735px) {
+  .enter-town { top: 57px; left: 12px; right: auto; font-size: 14px; padding: 5px 8px }
+  .sandbox .map-notice { top: 98px }
+}
+@media (max-width: 560px) {
+  .plot { padding: 4px; font-size: 12px }
+  .plot svg { display: none }
+}

@@ -4,7 +4,11 @@ import { ports } from '../content/firstVoyage'
 import type { GameState } from '../sim/newGame'
 import { createChart, type Selection } from '../world/chart'
 
+import type { Bindings } from '../app/bindings'
+
 interface MapProps {
+  sandbox: boolean
+  bindings: Bindings
   ship: GameState['ship']
   selected: Selection
   running: boolean
@@ -13,17 +17,18 @@ interface MapProps {
   onUnavailable: () => void
 }
 
-export function BalticMap({ ship, selected, running, fraction, onSelect, onUnavailable }: MapProps) {
+export function BalticMap({ sandbox, bindings, ship, selected, running, fraction, onSelect, onUnavailable }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const lubeck = useRef<HTMLButtonElement>(null)
   const rostock = useRef<HTMLButtonElement>(null)
+  const wismar = useRef<HTMLButtonElement>(null)
   const vessel = useRef<HTMLButtonElement>(null)
   const chart = useRef<ReturnType<typeof createChart>>(null)
   const { location } = ship
 
   useEffect(() => {
-    const labels = { lubeck: lubeck.current!, rostock: rostock.current!, ship: vessel.current! }
-    const view = createChart(canvas.current!, labels, { location, selected, running, fraction })
+    const labels = { wismar: wismar.current ?? undefined, lubeck: lubeck.current!, rostock: rostock.current!, ship: vessel.current! }
+    const view = createChart(canvas.current!, labels, { location, selected, running, fraction, bindings })
     if (!view) {
       onUnavailable()
       return
@@ -36,8 +41,8 @@ export function BalticMap({ ship, selected, running, fraction, onSelect, onUnava
   }, [])
 
   useEffect(() => {
-    chart.current?.update({ location, selected, running, fraction })
-  }, [location, selected, running, fraction])
+    chart.current?.update({ location, selected, running, fraction, bindings })
+  }, [location, selected, running, fraction, bindings])
 
   const description = selected === 'ship' && location.kind === 'sailing'
     ? 'Route from ' + ports[location.origin].name + ' to ' + ports[location.destination].name
@@ -51,6 +56,8 @@ export function BalticMap({ ship, selected, running, fraction, onSelect, onUnava
           <Anchor />{ports[id].name}
         </button>
       ))}
+      {sandbox && <button className="chart-label port" ref={wismar} aria-label="Select Wismar"
+        aria-pressed={selected === 'wismar'} onClick={() => onSelect('wismar')}><Anchor /> Wismar</button>}
       <button className="chart-label ship" ref={vessel} aria-label={'Select ' + ship.name}
         aria-pressed={selected === 'ship'} onClick={() => onSelect('ship')}>
         <Sailboat /> {ship.name}

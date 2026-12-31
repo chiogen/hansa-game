@@ -1,4 +1,6 @@
-import { goods, hulls, type GoodId, type Inventory, type LaneId, type PortId, type Scenario } from '../content/firstVoyage'
+import { emptyInventory, goodIds, goods, hulls, type Inventory, type LaneId, type PortId, type Scenario } from '../content/firstVoyage'
+import { initialTowns, type Town } from './town'
+import type { RouteState } from './routes'
 import type { TradeEntry } from './trade'
 
 export type ShipLocation =
@@ -12,10 +14,14 @@ export interface GameState {
   cash: number
   ship: Omit<Scenario['ship'], 'portId'> & { crew: number, location: ShipLocation, cargoCost: Inventory }
   knownLanes: LaneId[]
-  stocks: Record<PortId, Inventory>
-  unmetDemand: Record<PortId, Inventory>
-  reports: Record<PortId, { date: string, stock: Inventory }>
+  stocks: Record<string, Inventory>
+  unmetDemand: Record<string, Inventory>
+  reports: Record<string, { date: string, stock: Inventory }>
   ledger: TradeEntry[]
+  towns: Record<string, Town>
+  warehouses: Partial<Record<PortId, { rented: boolean, stock: Inventory, cost: Inventory }>>
+  rentDue: number
+  route?: RouteState
   operatingCosts: number
   voyage?: {
     origin: PortId
@@ -34,8 +40,8 @@ export function newGame(scenario: Scenario): GameState {
   const reports = {} as GameState['reports']
   const unmetDemand = {} as GameState['unmetDemand']
   for (const port of Object.keys(stocks) as PortId[]) {
-    reports[port] = { date: startDate, stock: { ...stocks[port] } }
-    unmetDemand[port] = { grain: 0, lumber: 0 }
+    if (port !== 'wismar') reports[port] = { date: startDate, stock: { ...stocks[port] } }
+    unmetDemand[port] = emptyInventory(ship.cargo)
   }
 
   return {
@@ -45,19 +51,22 @@ export function newGame(scenario: Scenario): GameState {
     cash,
     ship: {
       ...ship, crew: hulls[ship.hullId].requiredCrew, location: { kind: 'docked', portId },
-      cargoCost: { grain: 0, lumber: 0 },
+      cargoCost: emptyInventory(ship.cargo),
     },
     knownLanes: [...knownLanes],
     stocks,
     unmetDemand,
     reports,
     ledger: [],
+    warehouses: {},
+    towns: initialTowns(stocks),
+    rentDue: 0,
     operatingCosts: 0,
   }
 }
 
 export function usedSlots(cargo: Inventory): number {
-  return (Object.keys(goods) as GoodId[]).reduce(
+  return goodIds(cargo).reduce(
     (total, id) => total + goods[id].slots * cargo[id], 0,
   )
 }

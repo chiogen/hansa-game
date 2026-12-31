@@ -3,6 +3,7 @@ import { GameWindow } from './GameWindow'
 import { Coins, Minus, Pause, Play, Plus } from 'lucide-react'
 import { goods, ports, type PortId } from '../content/firstVoyage'
 import type { GameState } from '../sim/newGame'
+import { ticksPerDay } from '../sim/simulation'
 import { maxQuantity, quoteTrade, tradingProfit, unitPrice, type TradeCommand, type TradeOrder } from '../sim/trade'
 import { GameDate, goodIcons, goodIds } from './market'
 
@@ -24,15 +25,18 @@ function reportAge(date: string, today: string) {
 export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onClose }: TradeProps) {
   const { ship } = game
   const [draft, setDraft] = useState(() => {
-    const carried = goodIds.find(id => ship.cargo[id] > 0)
+    const carried = goodIds(ship.cargo).find(id => ship.cargo[id] > 0)
     const order: TradeOrder = {
-      portId, shipId: ship.id, good: carried ?? goodIds[0],
+      portId, shipId: ship.id, good: carried ?? goodIds(ship.cargo)[0],
       side: carried ? 'sell' : 'buy', quantity: carried ? ship.cargo[carried] : 1,
     }
     return { order, initial: quoteTrade(game, order) }
   })
   const { order, initial } = draft
   const { side, good, quantity } = order
+  const depot = game.warehouses[portId]
+  const stored = order.storage === 'warehouse' && depot
+  const held = stored ? stored.stock : ship.cargo
   const buying = side === 'buy'
   const stock = game.stocks[portId][good]
   const quote = quoteTrade(game, order)
@@ -43,8 +47,9 @@ export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onC
 
   function edit(changes: Partial<TradeOrder>) {
     const next = { ...order, ...changes }
-    if (changes.side || changes.good) {
-      next.quantity = next.side === 'buy' ? 1 : ship.cargo[next.good] || 1
+    if (changes.side || changes.good || changes.storage) {
+      const inventory = next.storage === 'warehouse' && depot ? depot.stock : ship.cargo
+      next.quantity = next.side === 'buy' ? 1 : inventory[next.good] || 1
     }
     setDraft({ order: next, initial: quoteTrade(game, next) })
   }
@@ -62,12 +67,18 @@ export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onC
           <button aria-pressed={buying} onClick={() => edit({ side: 'buy' })}>Buy</button>
           <button aria-pressed={!buying} onClick={() => edit({ side: 'sell' })}>Sell</button>
         </div>
+        {depot && <div className="switch" role="group" aria-label="Trade location">
+          <button aria-pressed={!stored} onClick={() => edit({ storage: 'ship' })}>Ship</button>
+          <button aria-pressed={!!stored} onClick={() => edit({ storage: 'warehouse' })}>Warehouse</button>
+        </div>}
         <div className="commodities" role="group" aria-label="Goods">
-          {goodIds.map(id => (
+          {goodIds(ship.cargo).map(id => (
             <button key={id} aria-pressed={id === good} onClick={() => edit({ good: id })}>
               <img src={goodIcons[id]} alt="" />
               <span>{goods[id].name}
-                <small>{game.stocks[portId][id]} in port · {ship.cargo[id]} aboard</small>
+                <small>{game.stocks[portId][id]} in port <span>· </span>
+                  <span>{held[id]} {stored ? 'stored' : 'aboard'}</span>
+                </small>
               </span>
             </button>
           ))}
@@ -94,6 +105,12 @@ export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onC
             {!buying && <>
               <div><dt>Purchase cost</dt><dd>{quote.costBasis} coins</dd></div>
               <div><dt>Trading profit</dt><dd><Profit amount={quote.total - quote.costBasis} /></dd></div>
+              {game.unmetDemand[portId][good] > 0 && <div>
+                <dt>Local reputation</dt><dd>+{Math.min(quantity, game.unmetDemand[portId][good])}</dd>
+              </div>}
+              {game.rentDue > 0 && <div>
+                <dt>Applied to unpaid rent</dt><dd>{Math.min(quote.total, game.rentDue)} coins</dd>
+              </div>}
             </>}
           </dl>
         ) : <p className="warning" role="alert">{quote.reason}</p>}
@@ -136,6 +153,10 @@ export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () =
           <div><dt>Trading profit</dt><dd><Profit amount={profit} /></dd></div>
           <div><dt>Operating costs</dt><dd>{game.operatingCosts} coins</dd></div>
           <div><dt>Net profit</dt><dd><Profit amount={profit - game.operatingCosts} /></dd></div>
+          {game.tick >= ticksPerDay && <div>
+            <dt>Average net profit per day</dt>
+            <dd>{((profit - game.operatingCosts) * ticksPerDay / game.tick).toFixed(1)} coins</dd>
+          </div>}
         </dl>
         <p>Profit counts sold goods only. Partial sales use the average purchase cost.</p>
         {!game.ledger.length && <p>No trades yet. Use Trade while docked to buy your first cargo.</p>}
@@ -147,7 +168,7 @@ export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () =
                 <strong>{entry.side === 'buy' ? '−' : '+'}{entry.total} coins</strong>
               </div>
               <div>
-                <span>{ports[entry.portId].name} · <GameDate date={entry.date} /></span>
+                <span>{ports[entry.portId].name}{entry.storage === 'warehouse' && ' warehouse'} · <GameDate date={entry.date} /></span>
                 <span>Balance {entry.cashAfter}</span>
               </div>
               {entry.side === 'sell' && <div>

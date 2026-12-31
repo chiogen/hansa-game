@@ -1,16 +1,16 @@
 # Hansa
 
 A single-player Hanseatic trading game built with React, Three.js, TypeScript and Vite.
-[Step 4 of the roadmap](PLAN.md) starts in Lübeck on 1 May 1370 with a crewed
+The game starts in Lübeck on 1 May 1370 with a crewed
 ship, ten empty cargo slots and 100 coins.
 
 ## Map controls
 
-- Select Lübeck or Rostock to focus the town. The building icon beside its name opens the dated port report. Trade at the current dock with **T** or **Trade**.
+- Select a port to focus the town. The building icon beside its name opens the dated port report. Trade at the current dock with **T** or **Trade**.
 - Select Seewind to focus its current port or sailing destination. The ship's gold ring and dashed course show the active voyage. The destination button starts the crossing.
 - Use **WASD** or drag to pan. Zoom with the wheel or **+** and **−**. The framing button resets the camera.
 - On arrival, open **Voyage summary** to compare departure cargo cost with sales, costs and realized profit at the destination. It updates until the next departure. The ledger keeps the full trading history.
-- The map is a stylized two-port scenario. The illustrated harbor view remains available below the reports in development and opens automatically if WebGL 2 is unavailable.
+- The default **First voyage** scenario has two ports. The illustrated harbor view remains available below the reports in development and opens automatically if WebGL 2 is unavailable.
 
 ## Try a round trip
 
@@ -20,6 +20,40 @@ ship, ten empty cargo slots and 100 coins.
 4. Sail back to Lübeck and sell the lumber on 3 May for 140 coins. Open **Ledger** in the ship panel to check your 220-coin balance and 120-coin profit.
 
 These totals assume no extra days pass in port. Try buying fewer grain units on the next trip. Prices change with every unit traded, so a full hold can turn a profit into a loss.
+
+## Coastal trade and warehouses
+
+Choose **New Game → Coastal trade** to add Wismar and salt. Sail to Wismar to reveal its market. From Rostock you can take lumber straight to Lübeck or sell it in Wismar and take salt home. The detour takes an extra day. Compare average net profit per day in **Ledger** after each run.
+
+Open **Warehouses** in the ship panel to see all private stock. While docked, rent 30 slots for two coins upfront and two more each midnight. Unpaid rent comes out of future sales. **Trade → Warehouse** buys and sells directly into storage. Loading or unloading is free and moves the goods' purchase cost with them. You can release rented space once any remaining stock fits in your owned warehouses.
+
+## Visit a town and build a warehouse
+
+Select a known port and choose **Enter town**. The town charter shows local reputation and today's remaining needs while docked. Each missing unit you supply earns one point. Buying it back and reselling it earns no further credit against that shortage. At two points the town grants a warehouse permit.
+
+To try construction in a fresh **First voyage** game, follow this route without making other trades.
+
+1. Wait until 5 May in Lübeck, then sail to Rostock. Buy six lumber on 6 May and sail straight home.
+2. Pause on arrival on 7 May. Enter Lübeck and sell two lumber to meet its shortage. Open **Manage storage**, rent a warehouse and unload the remaining four lumber.
+3. Choose **Build warehouse**, preview a highlighted lot and confirm. Four stored lumber and 30 coins are spent immediately. The ledger counts the construction payment and the purchase cost of the lumber as expenses.
+4. Resume the clock. You can visit another town or sail away during the two-day build. The finished warehouse adds 30 permanent slots. Release the rental when your goods fit in owned storage to stop paying rent.
+
+The ports share one street layout. Houses, workshops and the shipyard are scenery at this stage. Pedestrians follow the streets while the town is visible and the clock is running. Without WebGL, use the building icon in the header to open the port report and choose **Visit** for the lot list.
+
+## Automate a trade route
+
+1. In a fresh **First voyage**, open **Trade route** in the ship panel. The example buys up to ten grain in Lübeck at seven coins or less and sells in Rostock at 14 coins or more.
+2. Choose **Start route**. The first order buys four units for 26 coins. Close the window and let time run. The first sale brings in 58 coins. The ship returns empty and repeats the orders.
+3. Reopen **Trade route** to see completed loop profit, time idle at the dock and reasons for skipped or partial orders. **Take manual control** finishes the current crossing without running arrival orders. Dock before editing and restarting.
+
+Routes start at the current dock and cycle through known markets. Actions run in the order shown. Prices apply to each unit, and a load reserve leaves that many units in the local warehouse.
+
+## Saves, settings and offline play
+
+- Open **Game menu** beside **New Game**. There are three manual slots with one backup each and three rotating daily autosaves. **Load game** lists saved campaigns and their backups. Returning to the site starts paused when saves exist. Select a campaign and resume at your preferred speed.
+- Saves use IndexedDB in the current browser and site, including the port number. **Export game** downloads the current campaign as JSON. **Import file** validates it before asking to replace the running campaign. Save to a slot to keep the imported game. Version 1 saves load with existing rentals intact and zero starting reputation. New saves use version 2.
+- In **Settings**, assign a different letter or number to each pan direction and the trade shortcut.
+- For offline play, run `npm run build` then `npm run preview`. Open the preview on localhost while online and let the first download finish. You can then reload the same URL offline and choose **Game menu → Load game**. Close all game tabs to let a downloaded update take effect. Development mode skips the offline cache.
 
 ## Reading prices and profit
 
@@ -31,9 +65,9 @@ These totals assume no extra days pass in port. Try buying fewer grain units on 
 
 - At **1×** a day lasts 30 seconds. Choose **0.5×**, **2×** or **4×** for 60, 15 or 7.5 seconds.
 - **Pause** freezes time. You can still trade, issue a sailing order or use **Advance one tick** to step through 1/30 of a day. Choose a speed to resume.
-- Hiding the tab or opening **New Game** suspends the clock. Returning or cancelling restores the previous speed and pause state.
-- Both markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the planned production and consumption.
-- **New Game** resets the clock, ship and markets. Progress is in memory until saves are added in step 5.
+- Hiding the tab or opening **New Game**, **Game menu**, **Warehouses** or **Trade route** suspends the clock. Returning or cancelling restores the previous speed and pause state.
+- All markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the planned production and consumption.
+- **New Game** resets the clock, ship and markets. Save first to keep the current campaign.
 
 ## Run locally
 
@@ -54,7 +88,8 @@ without React or a browser.
 - `npm run typecheck` checks the TypeScript sources and tests.
 - `npm run build` type-checks and writes a production build to `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, camera controls, selection, WebGL fallback, trade confirmations and a complete round trip.
+- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, camera controls, selection, WebGL fallback, trade confirmations, a complete round trip, storage, route controls, construction, autosave rotation and recovery.
+- `npm run test:offline` builds the game, serves it on port 4174 and checks a saved crossing and the town view after a network-free reload.
 
 For browser tests, install Chromium once with `npx playwright install chromium`
 or set `CHROMIUM_PATH` to an installed Chromium-based browser. The browser and

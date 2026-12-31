@@ -10,16 +10,19 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "build": "npm run typecheck && vite build",
+    "test:offline": "npm run build && playwright test --config playwright.offline.config.ts",
+    "build": "npm run typecheck && vite build && node scripts/offline.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^5.2.0",
     "@fontsource/cinzel": "^5.2.0",
+    "idb": "^8.0.4",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",
