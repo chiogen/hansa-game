@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import type { PortId } from '../content/firstVoyage'
-import { lots, lotIds, type LotId } from '../content/town'
-import { crossings, district, streets, warehouseModel } from './district'
+import { lots, lotIds, type Building, type LotId } from '../content/town'
+import { crossings, district, streets, siteModel } from './district'
 import { scenery } from './scenery'
 
 interface ViewState {
-  sites: Partial<Record<LotId, 'open' | 'building'>>
+  sites: Partial<Record<LotId, Building | 'building'>>
   preview?: LotId
   placing: boolean
+  kind: Building
+  available: LotId[]
   running: boolean
   speed: number
 }
@@ -77,20 +79,27 @@ export function createTownView(canvas: HTMLCanvasElement, port: PortId, initial:
     const group = new THREE.Group()
     group.position.set(x,.05,z)
     group.rotation.y = facing
-    const building = warehouseModel(true), open = warehouseModel(false)
-    const preview = warehouseModel(false)
-    preview.traverse(mesh => {
-      if (!(mesh instanceof THREE.Mesh)) return
-      mesh.castShadow = false
-      mesh.material.transparent = true
-      mesh.material.opacity = .68
-      mesh.material.color.set('#ffdf9a')
-    })
+    const models = new Map<string, THREE.Group>()
+    function show(kind?: Building | 'building', preview = false) {
+      const key = kind + (preview ? '-preview' : '')
+      for (const [id, model] of models) model.visible = key === id
+      if (!kind || models.has(key)) return
+      const model = siteModel(kind)
+      if (preview) model.traverse(mesh => {
+        if (!(mesh instanceof THREE.Mesh)) return
+        mesh.castShadow = false
+        mesh.material.transparent = true
+        mesh.material.opacity = .68
+        mesh.material.color.set('#ffdf9a')
+      })
+      group.add(model)
+      models.set(key, model)
+    }
     const highlight = new THREE.Mesh(new THREE.BoxGeometry(4,.06,2.85),
       new THREE.MeshBasicMaterial({ color: '#c4f886', transparent: true, opacity: .8 }))
-    group.add(building, open, preview, highlight)
+    group.add(highlight)
     scene.add(group)
-    return { id, group, building, open, preview, highlight }
+    return { id, group, show, highlight }
   })
 
   let visible = false, frame = 0, last = 0, elapsed = 0
@@ -127,12 +136,11 @@ export function createTownView(canvas: HTMLCanvasElement, port: PortId, initial:
   document.addEventListener('visibilitychange', visibility)
   reduced.addEventListener('change', visibility)
   function update(next: ViewState) {
-    for (const { id, building, open, preview, highlight } of markers) {
+    for (const { id, show, highlight } of markers) {
       if (state.sites[id] !== next.sites[id]) renderer.shadowMap.needsUpdate = true
-      building.visible = next.sites[id] === 'building'
-      open.visible = next.sites[id] === 'open'
-      highlight.visible = next.placing && !next.sites[id]
-      preview.visible = highlight.visible && next.preview === id
+      highlight.visible = next.placing && next.available.includes(id)
+      const preview = highlight.visible && next.preview === id
+      show(preview ? next.kind : next.sites[id], preview)
     }
     state = next
     draw()

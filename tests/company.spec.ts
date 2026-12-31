@@ -91,7 +91,7 @@ test('discover Wismar and trade private cargo in the three-port campaign', async
   await page.getByRole('combobox').selectOption('salt')
   await page.getByRole('spinbutton').fill('2')
   await button('Load ship').click()
-  await expect(page.getByRole('table', { name: 'Private stock' }).getByRole('cell')).toHaveText(['0','0','2','0','0','2'])
+  await expect(page.getByRole('table', { name: 'Private stock' }).getByRole('cell')).toHaveText(['0','0','2','0','0','0','0','2','0','0'])
   await button('Close').click()
   await expect(page.getByText('2 Salt')).toBeVisible()
   await button('Enter town').click()

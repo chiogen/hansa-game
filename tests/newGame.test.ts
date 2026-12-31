@@ -21,7 +21,9 @@ describe('first voyage', () => {
     expect(hull.capacity).toBe(10)
     expect(usedSlots(game.ship.cargo)).toBe(0)
     expect(usedSlots({ grain: 4, lumber: 6 })).toBe(10)
-    for (const good of Object.values(goods)) {
+    expect(goods.logs).toMatchObject({ slots: 1, basePrice: 6, targetStock: 12 })
+    expect(goods.cloth).toMatchObject({ slots: 1, basePrice: 14, targetStock: 12 })
+    for (const good of [goods.grain, goods.lumber, goods.salt]) {
       expect(good).toMatchObject({ slots: 1, basePrice: 10, targetStock: 20 })
     }
   })
@@ -37,8 +39,8 @@ describe('first voyage', () => {
     game.knownLanes.pop()
     game.date = '1370-05-02'
     game.cash = 50
-    expect(game.reports.lubeck).toEqual({ date: '1370-05-01', stock: original.stocks.lubeck })
-    expect(game.reports.rostock).toEqual({ date: '1370-05-01', stock: original.stocks.rostock })
+    expect(game.reports.lubeck).toEqual({ date: '1370-05-01', stock: original.stocks.lubeck, economy: other.towns.lubeck.economy })
+    expect(game.reports.rostock).toEqual({ date: '1370-05-01', stock: original.stocks.rostock, economy: other.towns.rostock.economy })
     game.reports.rostock.stock.lumber = 0
 
     expect(firstVoyage).toEqual(original)

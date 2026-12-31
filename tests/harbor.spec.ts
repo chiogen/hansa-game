@@ -17,8 +17,8 @@ async function expectStartingScreen(page: Page) {
   await expect(stock.getByRole('columnheader')).toHaveText([
     'Goods', /Lübeck.*1 May 1370/, /Rostock.*1 May 1370/,
   ])
-  await expect(stock.getByRole('rowheader')).toHaveText(['Grain', 'Lumber'])
-  await expect(stock.getByRole('cell')).toHaveText(['30', '10', '10', '30'])
+  await expect(stock.getByRole('rowheader')).toHaveText(['Grain', 'Lumber', 'Logs', 'Cloth'])
+  await expect(stock.getByRole('cell')).toHaveText(['30', '10', '10', '30', '12', '12', '12', '12'])
 }
 
 test('the first voyage starts in Lübeck and New Game resets the view', async ({ page }) => {
@@ -29,7 +29,7 @@ test('the first voyage starts in Lübeck and New Game resets the view', async ({
 
   await page.getByRole('button', { name: 'Daily flow' }).click()
   const flow = page.getByRole('table', { name: 'Daily production and consumption' })
-  await expect(flow.getByRole('cell')).toHaveText(['+4−2', '+1−3', '+1−3', '+4−2'])
+  await expect(flow.getByRole('cell')).toHaveText(['+4−2', '+1−3', '+1−3', '+4−2', '+1−1', '+4−4', '+1−1', '+1−1'])
 
   const restart = page.getByRole('button', { name: 'New Game', exact: true })
   await restart.click()
@@ -71,11 +71,11 @@ test('orders work while paused, then sailing updates only the visited market', a
   await page.clock.fastForward(250)
   await expect(page.getByText('Arrived in')).toBeVisible()
   await expect(page.getByRole('banner')).toContainText('2 May 1370')
-  await expect(page.getByRole('cell')).toHaveText(['30', '8', '10', '32'])
+  await expect(page.getByRole('cell')).toHaveText(['30', '8', '10', '32', '12', '12', '12', '12'])
   await button('Sail to Lübeck').click()
   await page.clock.fastForward(7500)
   await expect(page.getByRole('banner')).toContainText('3 May 1370')
-  await expect(page.getByRole('cell')).toHaveText(['34', '8', '6', '32'])
+  await expect(page.getByRole('cell')).toHaveText(['34', '8', '6', '32', '12', '12', '12', '12'])
   await button('New Game').click()
   await button('Start new game').click()
   await expectStartingScreen(page)

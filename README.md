@@ -38,7 +38,29 @@ To try construction in a fresh **First voyage** game, follow this route without 
 3. Choose **Build warehouse**, preview a highlighted lot and confirm. Four stored lumber and 30 coins are spent immediately. The ledger counts the construction payment and the purchase cost of the lumber as expenses.
 4. Resume the clock. You can visit another town or sail away during the two-day build. The finished warehouse adds 30 permanent slots. Release the rental when your goods fit in owned storage to stop paying rent.
 
-The ports share one street layout. Houses, workshops and the shipyard are scenery at this stage. Pedestrians follow the streets while the town is visible and the clock is running. Without WebGL, use the building icon in the header to open the port report and choose **Visit** for the lot list.
+The ports share one street layout. Shipyard orders are planned for Step 10. Pedestrians follow the streets while the town is visible and the clock is running. Without WebGL, use the building icon in the header to open the port report and choose **Visit** for the lot list.
+
+## Production and population
+
+Choose the building icon beside the port name for its dated **Market**, **People** and **Production** reports. The header shows the population and happiness from your last report. A visit with your ship refreshes local information.
+
+Every midnight, the town assigns workers, runs its farms, logging camp, sawmill, weavers and any salt pans, then fills household orders. Municipal crews use market stock. They expand the next batch after an outstanding shortage and stop when their output would exceed 60 units of that good. Each forest regrows five trees daily up to 90.
+
+Half the population can work. Laborers and merchants buy staples and fuel. Merchants order cloth when daily wages reach 30 coins and laborers join at 45. Recent supply and employment determine happiness. Each week a town can gain a resident at 80% happiness if there is space or lose one below 60%. Towns start with 100 residents and 112 beds. West Gate opens at 105 and East Gate at 110.
+
+Choose **Enter town → Architect** to see the local permit requirements. Reputation stays with the town and is never spent.
+
+| Building | Reputation | Lumber | Coins | Days | Benefit |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Warehouse | 2 | 4 | 30 | 2 | 30 permanent slots |
+| House | 3 | 3 | 20 | 2 | 12 more beds |
+| Logging camp | 4 | 3 | 25 | 2 | 3 trees become 3 logs per workday |
+| Sawmill | 4 | 5 | 35 | 3 | 3 logs become 4 lumber every two workdays |
+| Public well | 6 | 4 | 40 | 3 | Adds 5 points to the happiness target |
+
+Private crews use your warehouse and each workshop pays two workers two coins apiece per workday. Pay comes out of company cash and counts as an operating expense. Check the project under **Architect** to see a stalled order or pause a workshop. Missing inputs, insufficient labor, full output storage or insufficient wages stop work without charging for that day.
+
+For example, build a sawmill, buy three logs through **Trade → Warehouse** and leave at least one free slot. After two workdays the mill replaces those logs with four lumber. You can spend the lumber on a warehouse or sell it. If the town has no lumber for your first project, bring a shipment from Rostock and unload it into rented storage.
 
 ## Automate a trade route
 
@@ -51,7 +73,7 @@ Routes start at the current dock and cycle through known markets. Actions run in
 ## Saves, settings and offline play
 
 - Open **Game menu** beside **New Game**. There are three manual slots with one backup each and three rotating daily autosaves. **Load game** lists saved campaigns and their backups. Returning to the site starts paused when saves exist. Select a campaign and resume at your preferred speed.
-- Saves use IndexedDB in the current browser and site, including the port number. **Export game** downloads the current campaign as JSON. **Import file** validates it before asking to replace the running campaign. Save to a slot to keep the imported game. Version 1 saves load with existing rentals intact and zero starting reputation. New saves use version 2.
+- Saves use IndexedDB in the current browser and site, including the port number. **Export game** downloads the current campaign as JSON. **Import file** validates it before asking to replace the running campaign. Save to a slot to keep the imported game. New saves use version 3. Versions 1 and 2 load with existing rentals, cargo and routes intact. Version 2 also preserves permits and ongoing warehouse construction. Older towns start with 100 residents and 12 units each of logs and cloth.
 - In **Settings**, assign a different letter or number to each pan direction and the trade shortcut.
 - For offline play, run `npm run build` then `npm run preview`. Open the preview on localhost while online and let the first download finish. You can then reload the same URL offline and choose **Game menu → Load game**. Close all game tabs to let a downloaded update take effect. Development mode skips the offline cache.
 
@@ -66,7 +88,7 @@ Routes start at the current dock and cycle through known markets. Actions run in
 - At **1×** a day lasts 30 seconds. Choose **0.5×**, **2×** or **4×** for 60, 15 or 7.5 seconds.
 - **Pause** freezes time. You can still trade, issue a sailing order or use **Advance one tick** to step through 1/30 of a day. Choose a speed to resume.
 - Hiding the tab or opening **New Game**, **Game menu**, **Warehouses** or **Trade route** suspends the clock. Returning or cancelling restores the previous speed and pause state.
-- All markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the planned production and consumption.
+- All markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the scheduled opening batches, then the production and consumption from the latest observed day.
 - **New Game** resets the clock, ship and markets. Save first to keep the current campaign.
 
 ## Run locally

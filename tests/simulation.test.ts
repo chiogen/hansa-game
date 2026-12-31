@@ -51,13 +51,13 @@ describe('sailing', () => {
     expect(arrival.events).toEqual([{ type: 'arrival', portId: 'rostock' }])
     const docked = arrival.state
     expect(docked.ship.location).toEqual({ kind: 'docked', portId: 'rostock' })
-    expect(docked.reports.rostock).toEqual({ date: '1370-05-02', stock: { grain: 8, lumber: 32 } })
+    expect(docked.reports.rostock).toEqual({ date: '1370-05-02', stock: { grain: 8, lumber: 32, logs: 12, cloth: 12 }, economy: docked.towns.rostock.economy })
     expect(docked.reports.lubeck).toEqual(start.reports.lubeck)
-    expect(docked.stocks.lubeck).toEqual({ grain: 32, lumber: 8 })
+    expect(docked.stocks.lubeck).toEqual({ grain: 32, lumber: 8, logs: 12, cloth: 12 })
     expect(advanceTick(docked).events).toEqual([])
     const home = run(sail(docked, 'lubeck'), 30)
     expect(home.events).toEqual([{ type: 'arrival', portId: 'lubeck' }])
-    expect(home.state.reports.lubeck).toEqual({ date: '1370-05-03', stock: { grain: 34, lumber: 6 } })
+    expect(home.state.reports.lubeck).toEqual({ date: '1370-05-03', stock: { grain: 34, lumber: 6, logs: 12, cloth: 12 }, economy: home.state.towns.lubeck.economy })
     expect(home.state.reports.rostock).toEqual(docked.reports.rostock)
     expect(start).toEqual(newGame(firstVoyage))
   })
@@ -68,7 +68,7 @@ describe('sailing', () => {
     expect(midway.date).toBe('1370-05-02')
     expect(midway.reports).toEqual(start.reports)
     const arrived = run(midway, 15).state
-    expect(arrived.reports.rostock).toEqual({ date: midway.date, stock: midway.stocks.rostock })
+    expect(arrived.reports.rostock).toEqual({ date: midway.date, stock: midway.stocks.rostock, economy: midway.towns.rostock.economy })
   })
 
   it('rolls the calendar forward, consumes production first and never consumes unavailable stock', () => {

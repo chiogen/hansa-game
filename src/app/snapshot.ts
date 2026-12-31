@@ -4,15 +4,16 @@ import { usedSlots, type GameState } from '../sim/newGame'
 import { validStops } from '../sim/routes'
 import { ticksPerDay, voyageTicks } from '../sim/simulation'
 import { storageCapacity } from '../sim/warehouse'
-import { initialTowns, ownedCapacity } from '../sim/town'
-import { lotIds, warehousePlan } from '../content/town'
+import { housing, initialTowns, ownedCapacity } from '../sim/town'
+import { buildings, lotIds, plans } from '../content/town'
+import { forestLimit } from '../content/economy'
 import type { Speed } from './clock'
 
 const count = z.int().nonnegative()
 const date = z.iso.date()
 const port = z.enum(['lubeck', 'rostock', 'wismar'])
 const lane = z.enum(['lubeckRostock', 'lubeckWismar', 'wismarRostock'])
-const good = z.enum(['grain', 'lumber', 'salt'])
+const good = z.enum(['grain', 'lumber', 'salt', 'logs', 'cloth'])
 const inventory = z.partialRecord(good, count)
 const location = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('docked'), portId: port }),
@@ -50,7 +51,7 @@ const legacyGame = z.object({
   }).optional(),
 })
 
-const gameSchema = legacyGame.extend({
+const secondGame = legacyGame.extend({
   towns: z.partialRecord(port, z.object({
     reputation: count,
     sites: z.partialRecord(z.enum(lotIds), count),
@@ -58,8 +59,31 @@ const gameSchema = legacyGame.extend({
   warehouses: z.partialRecord(port, z.object({ rented: z.boolean(), stock: inventory, cost: inventory })),
 })
 
+const percent = count.max(100)
+const lot = z.enum(lotIds)
+const economy = z.object({
+  population: count.min(20), beds: count.min(112), happiness: percent, forest: count.max(forestLimit),
+  workers: count, employed: count, wages: count, payroll: count, residents: count, merchants: count,
+  laborBasket: inventory, merchantBasket: inventory, produced: inventory, consumed: inventory, missing: inventory,
+  supply: percent, employment: percent, amenities: count, change: z.int().min(-100).max(100),
+  migration: z.int().min(-1).max(1),
+  cycles: z.array(z.object({
+    name: z.string().max(40), lot: lot.optional(), workers: count, days: count.positive(),
+    recipe: z.string().max(100), status: z.string().max(100),
+  })).max(10),
+})
+const gameSchema = secondGame.extend({
+  towns: z.partialRecord(port, z.object({
+    reputation: count, economy,
+    sites: z.partialRecord(lot, z.object({
+      kind: z.enum(buildings), start: count, paused: z.boolean(), worked: count.max(1),
+    })),
+  })),
+  reports: z.partialRecord(port, z.object({ date, stock: inventory, economy })),
+})
+
 export interface Snapshot {
-  version: 2
+  version: 3
   scenarioVersion: 1
   savedAt: string
   speed: Speed
@@ -68,7 +92,7 @@ export interface Snapshot {
 }
 
 const envelope = z.object({
-  version: z.literal(2), scenarioVersion: z.literal(1), savedAt: z.iso.datetime(),
+  version: z.literal(3), scenarioVersion: z.literal(1), savedAt: z.iso.datetime(),
   speed: z.literal([0.5, 1, 2, 4]), fraction: z.number().min(0).lt(1), game: gameSchema,
 })
 
@@ -85,8 +109,12 @@ function consistent(game: GameState) {
   if (towns.some(id => !game.stocks[id] || !game.unmetDemand[id]) ||
       Object.keys(game.stocks).length !== towns.length || Object.keys(game.unmetDemand).length !== towns.length ||
       !game.reports.lubeck || !game.reports.rostock) return false
+  function checkEconomy(day: GameState['towns'][string]['economy']) {
+    inventories.push(day.laborBasket, day.merchantBasket, day.produced, day.consumed, day.missing)
+    return day.employed <= day.workers && day.residents + day.merchants + day.migration === day.population
+  }
   for (const id of portIds(game.reports)) {
-    if (!towns.includes(id) || game.reports[id].date > game.date) return false
+    if (!towns.includes(id) || game.reports[id].date > game.date || !checkEconomy(game.reports[id].economy)) return false
     inventories.push(game.reports[id].stock)
   }
   if (Object.keys(game.towns).length !== towns.length) return false
@@ -94,7 +122,9 @@ function consistent(game: GameState) {
     const town = game.towns[id]
     if (!town || (town.reputation && !game.reports[id])) return false
     const sites = Object.values(town.sites)
-    if (sites.length && (town.reputation < warehousePlan.reputation || sites.some(start => start > game.tick))) return false
+    if (sites.some(site => town.reputation < plans[site.kind].reputation || site.start > game.tick ||
+        (site.kind !== 'sawmill' && site.worked !== 0))) return false
+    if (!checkEconomy(town.economy) || town.economy.population > housing(town, game.tick)) return false
     if (ownedCapacity(game, id) && !game.warehouses[id]) return false
   }
   for (const id of portIds(game.warehouses)) {
@@ -121,17 +151,39 @@ function consistent(game: GameState) {
 
 export function readSnapshot(input: unknown): Snapshot {
   if (input && typeof input === 'object' && 'version' in input &&
-      ((input.version !== 1 && input.version !== 2) || !('scenarioVersion' in input) || input.scenarioVersion !== 1)) {
+      ((input.version !== 1 && input.version !== 2 && input.version !== 3) || !('scenarioVersion' in input) || input.scenarioVersion !== 1)) {
     throw new Error('Unsupported save version. Choose another save or backup.')
   }
-  // Version 1 predates construction. Every existing depot was a rental.
-  if (input && typeof input === 'object' && 'version' in input && input.version === 1) {
-    const legacy = envelope.extend({ version: z.literal(1), game: legacyGame }).safeParse(input)
-    if (legacy.success) {
-      const { game } = legacy.data
-      const warehouses = Object.fromEntries(Object.entries(game.warehouses)
-        .map(([id, depot]) => [id, { ...depot, rented: true }]))
-      input = { ...legacy.data, version: 2, game: { ...game, warehouses, towns: initialTowns(game.stocks) } }
+  // The first two formats share the original inventories. Only version 2
+  // has construction sites, all of which are warehouses.
+  if (input && typeof input === 'object' && 'version' in input && (input.version === 1 || input.version === 2)) {
+    const old = input.version === 1
+      ? envelope.extend({ version: z.literal(1), game: legacyGame }).safeParse(input)
+      : envelope.extend({ version: z.literal(2), game: secondGame }).safeParse(input)
+    if (old.success) {
+      const { game } = old.data
+      const expand = (inv: Record<string, number>, amount = 0) => ({ ...inv, logs: amount, cloth: amount })
+      const stocks = Object.fromEntries(Object.entries(game.stocks).map(([id, stock]) => [id, expand(stock, 12)]))
+      const towns = initialTowns(stocks)
+      if ('towns' in game) {
+        for (const [id, oldTown] of Object.entries(game.towns)) {
+          if (!towns[id]) continue
+          towns[id].reputation = oldTown.reputation
+          for (const key of lotIds) {
+            const start = oldTown.sites[key]
+            if (start !== undefined) towns[id].sites[key] = { start, kind: 'warehouse', paused: false, worked: 0 }
+          }
+        }
+      }
+      const warehouses = Object.fromEntries(Object.entries(game.warehouses).map(([id, depot]) => [id, {
+        rented: 'rented' in depot ? depot.rented : true, stock: expand(depot.stock), cost: expand(depot.cost),
+      }]))
+      const reports = Object.fromEntries(Object.entries(game.reports).map(([id, report]) => [id, {
+        ...report, stock: expand(report.stock, 12), economy: towns[id]?.economy,
+      }]))
+      const unmetDemand = Object.fromEntries(Object.entries(game.unmetDemand).map(([id, need]) => [id, expand(need)]))
+      const ship = { ...game.ship, cargo: expand(game.ship.cargo), cargoCost: expand(game.ship.cargoCost) }
+      input = { ...old.data, version: 3, game: { ...game, ship, towns, stocks, reports, warehouses, unmetDemand } }
     }
   }
   const parsed = envelope.safeParse(input)
@@ -143,6 +195,6 @@ export function readSnapshot(input: unknown): Snapshot {
 
 export function snapshot(game: GameState, speed: Speed, fraction: number): Snapshot {
   return readSnapshot({
-    version: 2, scenarioVersion: 1, savedAt: new Date().toISOString(), game, speed, fraction,
+    version: 3, scenarioVersion: 1, savedAt: new Date().toISOString(), game, speed, fraction,
   })
 }

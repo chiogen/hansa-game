@@ -1,5 +1,6 @@
 import { emptyInventory, goodIds, goods, hulls, type Inventory, type LaneId, type PortId, type Scenario } from '../content/firstVoyage'
 import { initialTowns, type Town } from './town'
+import type { Economy } from './economy'
 import type { RouteState } from './routes'
 import type { TradeEntry } from './trade'
 
@@ -16,7 +17,7 @@ export interface GameState {
   knownLanes: LaneId[]
   stocks: Record<string, Inventory>
   unmetDemand: Record<string, Inventory>
-  reports: Record<string, { date: string, stock: Inventory }>
+  reports: Record<string, { date: string, economy: Economy, stock: Inventory }>
   ledger: TradeEntry[]
   towns: Record<string, Town>
   warehouses: Partial<Record<PortId, { rented: boolean, stock: Inventory, cost: Inventory }>>
@@ -37,10 +38,11 @@ export function newGame(scenario: Scenario): GameState {
   const { id, startDate, cash, ship: { portId, ...ship }, knownLanes, stocks } = structuredClone(scenario)
 
   // A report remembers what the merchant saw, even when the market changes.
+  const towns = initialTowns(stocks)
   const reports = {} as GameState['reports']
   const unmetDemand = {} as GameState['unmetDemand']
   for (const port of Object.keys(stocks) as PortId[]) {
-    if (port !== 'wismar') reports[port] = { date: startDate, stock: { ...stocks[port] } }
+    if (port !== 'wismar') reports[port] = { date: startDate, economy: towns[port].economy, stock: { ...stocks[port] } }
     unmetDemand[port] = emptyInventory(ship.cargo)
   }
 
@@ -59,7 +61,7 @@ export function newGame(scenario: Scenario): GameState {
     reports,
     ledger: [],
     warehouses: {},
-    towns: initialTowns(stocks),
+    towns,
     rentDue: 0,
     operatingCosts: 0,
   }

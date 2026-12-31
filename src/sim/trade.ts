@@ -115,7 +115,7 @@ export function executeTrade(state: GameState, { order, expectedTotal }: TradeCo
       ship: depot ? state.ship : { ...state.ship, cargo: inventory, cargoCost: cost },
       warehouses: depot ? { ...state.warehouses, [portId]: { ...depot, stock: inventory, cost } } : state.warehouses,
       stocks: { ...state.stocks, [portId]: stock },
-      reports: { ...state.reports, [portId]: { date: state.date, stock: { ...stock } } },
+      reports: { ...state.reports, [portId]: { date: state.date, economy: town.economy, stock: { ...stock } } },
       ledger: [...state.ledger, entry],
     },
   }

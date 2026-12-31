@@ -36,7 +36,7 @@ describe('sandbox markets', () => {
     const start = newGame(coastalTrade)
     expect(start.reports.wismar).toBeUndefined()
     const first = sail(start, 'wismar')
-    expect(first.reports.wismar.stock).toEqual({ grain: 20, lumber: 3, salt: 36 })
+    expect(first.reports.wismar.stock).toEqual({ grain: 20, lumber: 3, salt: 36, logs: 12, cloth: 12 })
     const home = sail(trade(first, 'buy', 'salt', 10), 'lubeck')
     expect(home.reports.wismar.stock.salt).toBe(26)
     expect(home.stocks.wismar.salt).toBe(30)
@@ -171,7 +171,7 @@ describe('routes and saves', () => {
 
   it('rejects future formats and incomplete or incompatible state', () => {
     const save = snapshot(newGame(firstVoyage), 1, 0)
-    expect(() => readSnapshot({ ...save, version: 3 })).toThrow(/Unsupported/)
+    expect(() => readSnapshot({ ...save, version: 4 })).toThrow(/Unsupported/)
     expect(() => readSnapshot({ ...save, scenarioVersion: 3 })).toThrow(/Unsupported/)
     expect(() => readSnapshot({})).toThrow(/Damaged/)
     save.game.ship.cargo.grain = 11
@@ -241,7 +241,7 @@ describe('town permits and warehouse construction', () => {
     expect(own.warehouses.lubeck?.stock.lumber).toBe(2)
     expect(run(own, 30).cash).toBe(own.cash)
     expect(readSnapshot(snapshot(own, 4, 0)).game).toEqual(own)
-    save.game.towns.lubeck.sites.mill = away.tick + 1
+    save.game.towns.lubeck.sites.mill!.start = away.tick + 1
     expect(() => readSnapshot(save)).toThrow(/Damaged/)
   })
 
@@ -263,8 +263,8 @@ describe('town permits and warehouse construction', () => {
       version: 1, scenarioVersion: 1, savedAt: new Date().toISOString(), fraction: 0, speed: 1,
       game: { ...legacy, warehouses: { lubeck: { stock, cost } } },
     })
-    expect(save.version).toBe(2)
-    expect(save.game.towns.lubeck).toEqual({ reputation: 0, sites: {} })
+    expect(save.version).toBe(3)
+    expect(save.game.towns.lubeck).toEqual(newGame(firstVoyage).towns.lubeck)
     expect(save.game.warehouses).toEqual(warehouses)
   })
 })

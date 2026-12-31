@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Steps 1–8 are implemented. Discovered ports share a waterfront layout with pedestrians and three warehouse lots. The simulation tracks local permits, timed builds and permanent storage. Automated checks cover construction during travel, reloads and migration from the first save format. The first-time player and sandbox playtests still need human feedback. Next is [step 9](#step-9--let-people-and-businesses-drive-the-markets).
+**Current status** — Steps 1–9 are implemented. The towns now support municipal production, private logging and milling, household demand, migration and construction permits. Both scenarios have automated tests covering a full unattended year. The first-time player and sandbox playtests still need human feedback. Next is [step 10](#step-10--turn-one-vessel-into-a-fleet).
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -158,13 +158,15 @@ The player should have enough information to spot the risk. Show how the next un
 
 ## Step 9 — Let people and businesses drive the markets
 
-- [ ] Replace daily placeholder output one good at a time. Start with a forest resource, a logging business producing logs and a sawmill turning logs into lumber for construction. Give recipes a cycle time, workers, inputs and one or two outputs.
-- [ ] Define where inputs come from and where output goes. Use town stock for municipal producers and private storage for player businesses. Show why a cycle stopped when workers, inputs or output space run short.
-- [ ] Start with fixed households and jobs. Replace flat town demand with household consumption. Give two social groups different food and luxury baskets. Show how demand, employment and wages affect the market.
-- [ ] Add housing capacity and derive happiness from recent supply and jobs. Update migration gradually with housing limits. Show population and happiness in the HUD and a breakdown of the latest change in the town report.
-- [ ] Add local permit levels for houses, workshops, warehouses and public works. Give town growth a visible benefit, such as more workers or new lots. Ensure starter towns can supply basic construction materials before the player builds anything.
+- [x] Replace daily placeholder output one good at a time. Start with a forest resource, a logging business producing logs and a sawmill turning logs into lumber for construction. Give recipes a cycle time, workers, inputs and one or two outputs.
+- [x] Define where inputs come from and where output goes. Use town stock for municipal producers and private storage for player businesses. Show why a cycle stopped when workers, inputs or output space run short.
+- [x] Start with fixed households and jobs. Replace flat town demand with household consumption. Give two social groups different food and luxury baskets. Show how demand, employment and wages affect the market.
+- [x] Add housing capacity and derive happiness from recent supply and jobs. Update migration gradually with housing limits. Show population and happiness in the HUD and a breakdown of the latest change in the town report.
+- [x] Add local permit levels for houses, workshops, warehouses and public works. Give town growth a visible benefit, such as more workers or new lots. Ensure starter towns can supply basic construction materials before the player builds anything.
 
 **Done when** a lumber shortage can block a new building order, a shipment can resolve it and the player can see the chain of causes. Run a year without player intervention and investigate permanent shortages or runaway growth.
+
+**Year check** — The initial shortage response left importers short roughly every other day. With larger municipal batches after an unfilled shortage, both scenarios reached 112 residents per port in 365 days. No individual shortage lasted two consecutive days and no municipal stock exceeded 60 units per good. Wismar still needed lumber on 121 days, so importing remains useful. These are starting balance values for playtesting.
 
 ## Step 10 — Turn one vessel into a fleet
 

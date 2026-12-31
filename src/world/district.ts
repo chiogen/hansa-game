@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { lots, lotIds } from '../content/town'
+import { lots, lotIds, type Building } from '../content/town'
 import type { PortId } from '../content/firstVoyage'
 import { merchantCog } from './cog'
 import { scenery } from './scenery'
@@ -45,10 +45,30 @@ function building(batch: ReturnType<typeof scenery>, x: number, z: number, varia
   }
 }
 
-export function warehouseModel(scaffold: boolean) {
+export function siteModel(kind: Building | 'building') {
   const batch = scenery()
-  if (!scaffold) building(batch, 0, 0, 0, true)
-  else {
+  if (kind === 'warehouse' || kind === 'house') building(batch, 0, 0, 1, kind === 'warehouse')
+  else if (kind === 'well') {
+    batch.add('box', stone, [0,.45,0], [1.8,.9,1.8])
+    batch.add('box', '#37869c', [0,.91,0], [1.36,.05,1.36])
+    for (const x of [-.8,.8]) batch.add('box', timber, [x,1.56,0], [.14,1.5,.14])
+    batch.add('gable', '#327770', [0,2.24,0], [2.4,.78,2])
+    batch.add('box', '#c7814b', [0,1.7,0], [2,.17,.17])
+  } else if (kind === 'logging' || kind === 'sawmill') {
+    const mill = kind === 'sawmill'
+    batch.add('box', '#945737', [-.5,.76,0], [2.3,1.52,2])
+    batch.add('gable', mill ? '#394c50' : '#9a3922', [-.5,1.52,0], [2.55,1.02,2.3])
+    batch.add('box', '#392c24', [-.5,.63,1.02], [1.1,1.26,.05])
+    for (let i=0; i<5; i++) {
+      const x = .94 + (i%3)*.35 + (i>2 ? .18 : 0), y = i>2 ? .54 : .2
+      batch.add('box', '#754626', [x,y,0], [.33,.33,1.95])
+      batch.add('rock', '#f4bd6f', [x,y,1], [.32,.32,.1])
+    }
+    if (mill) {
+      batch.add('rock', '#c6bda8', [-.5,1.6,1.16], [.86,.86,.12])
+      batch.add('box', timber, [-.5,1.6,1.25], [.16,.16,.12])
+    } else batch.add('pine', '#336a3e', [1.27,1.33,-.74], [1.45,2.9,1.4])
+  } else {
     batch.add('box', stone, [0,.16,0], [3.5,.32,2.4])
     for (const z of [-1,1]) {
       for (const x of [-1.6,0,1.6]) batch.add('box', timber, [x,1,z], [.16,2,.16])
@@ -90,7 +110,7 @@ export function district(port: PortId) {
     }
   }
   for (const [i,x] of [-14,-11,-8,-3,3,8,11,14].entries()) building(batch,x,-6.7,i)
-  for (const [i,x] of [-14,12.5,8,-2.5].entries()) building(batch,x,-1,i+1)
+  for (const [i,x] of [8,-2.5].entries()) building(batch,x,-1,i+1)
   // The town hall's copper spire stands above the market.
   building(batch,0,-7,1)
   add('box','#c97042',[0,2.38,-6.35],[1.68,4.76,1.68])
@@ -150,7 +170,7 @@ export function district(port: PortId) {
     add('pine',i%3 ? '#285a3b' : '#4b7438',[x,h/2,z],[2,h,2])
     add('pine','#498245',[x,h*.84,z],[1.5,h*.8,1.5])
   }
-  for (const [x,z] of [[-12,-1],[-6.9,-2],[.02,-2],[6.76,-2],[11.3,4],[14,4],[-16,4],[3.6,4]]) {
+  for (const [x,z] of [[-6.9,-2],[.02,-2],[6.76,-2],[11.3,4],[14,4],[-16,4],[3.6,4]]) {
     add('box',timber,[x,.74,z],[.27,1.5,.27])
     add('rock','#729232',[x,1.85,z],[1.85,2.1,1.78])
     add('rock','#94ad3d',[x+.4,2.46,z],[1.2,1.38,1.3])

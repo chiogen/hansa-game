@@ -13,7 +13,7 @@ test('buy, sail, sell, return with lumber and inspect the ledger', async ({ page
   const ship = page.getByRole('region', { name: 'Your ship' })
 
   await button('Prices').click()
-  await expect(page.getByRole('cell')).toHaveText(['6 / 4', '16 / 14', '16 / 14', '6 / 4'])
+  await expect(page.getByRole('cell')).toHaveText(['6 / 4', '16 / 14', '16 / 14', '6 / 4', '7 / 5', '7 / 5', '15 / 13', '15 / 13'])
   await button('Stock').click()
   await button('Trade').click()
   await trade.getByRole('button', { name: 'Pause' }).click()
@@ -28,7 +28,7 @@ test('buy, sail, sell, return with lumber and inspect the ledger', async ({ page
   }).toBe(true)
   await expect(cash).toContainText('20 coins')
   await expect(ship).toContainText('10 Grain')
-  await expect(page.getByRole('cell')).toHaveText(['20', '10', '10', '30'])
+  await expect(page.getByRole('cell')).toHaveText(['20', '10', '10', '30', '12', '12', '12', '12'])
 
   await button('Select Rostock').click()
   await button('Sail to Rostock').click()

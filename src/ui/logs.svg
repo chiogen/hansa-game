@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <g transform="rotate(-24 24 24)" stroke="#6b3825" stroke-width="1.5">
+    <g id="log"><path d="M9 10h28a6 6 0 0 1 0 12H9" fill="#9e5531"/><path d="M10 13h28m-21 6h13" stroke="#e8a75c"/><ellipse cx="9" cy="16" rx="5" ry="6" fill="#ffd38d"/><ellipse cx="9" cy="16" rx="2" ry="3" fill="none" stroke="#bc732f"/></g>
+    <use href="#log" y="12"/><use href="#log" x="4" y="6"/>
+  </g>
+</svg>

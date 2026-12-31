@@ -1,8 +1,10 @@
+import logs from './logs.svg'
+import cloth from './cloth.svg'
 import grain from './grain.svg'
 import lumber from './lumber.svg'
 import salt from './salt.svg'
 
-export const goodIcons = { grain, lumber, salt }
+export const goodIcons = { grain, lumber, salt, logs, cloth }
 export { goodIds } from '../content/firstVoyage'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })

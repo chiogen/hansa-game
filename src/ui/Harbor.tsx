@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { GameWindow } from './GameWindow'
 import type { BuildCommand } from '../sim/town'
-import { warehousePlan } from '../content/town'
+import type { WorkshopCommand } from '../sim/economy'
+import { EconomyReport } from './EconomyReport'
+import { buildings, plans } from '../content/town'
 import type { Panel } from '../app/main'
 import type { Bindings } from '../app/bindings'
 import type { Selection } from '../world/chart'
@@ -97,8 +99,8 @@ function MarketReports({ reports }: { reports: GameState['reports'] }) {
               {portIds.map(id => {
                 const stock = reports[id].stock[good]
                 return <td key={id}>{view === 'Daily flow' ? <>
-                  <span className="produced">+{ports[id].production[good]}</span>
-                  <span className="consumed">−{ports[id].consumption[good]}</span>
+                  <span className="produced">+{reports[id].economy.produced[good]}</span>
+                  <span className="consumed">−{reports[id].economy.consumed[good]}</span>
                 </> : view === 'Prices' ? <>
                   {stock ? unitPrice(good, stock, 'buy') : '—'} / {unitPrice(good, stock, 'sell')}
                 </> : stock}</td>
@@ -193,7 +195,12 @@ function DiagnosticJourney({ game, events, error, onSail, onTrading }: JourneyPr
   )
 }
 
-function PortDetails({ game, portId, close, enter }: { game: GameState, portId: PortId, close: () => void, enter: () => void }) {
+function PortDetails({ game, portId, close, enter, visiting }: {
+  game: GameState, portId: PortId, close: () => void, enter: () => void, visiting: boolean
+}) {
+  const [tab, setTab] = useState(visiting ? 'People' : 'Market')
+  const reputation = game.towns[portId].reputation
+  const next = buildings.find(key => plans[key].reputation > reputation)
   const town = ports[portId]
   const report = game.reports[portId]
   if (!report) return <GameWindow title={town.name} onClose={close} help="Sail to this harbor to discover its market.">
@@ -203,16 +210,20 @@ function PortDetails({ game, portId, close, enter }: { game: GameState, portId: 
     <GameWindow title={town.name} onClose={close}
       help="Reports refresh when your ship docks. Compare daily production with local consumption to find demand.">
       <div className="port-details">
-        <p>Reputation · {game.towns[portId].reputation} · {game.towns[portId].reputation >= warehousePlan.reputation
-          ? 'Warehouse permit granted' : 'Fill shortages to earn a permit at ' + warehousePlan.reputation + ' points.'}</p>
-        <button className="new-game" onClick={enter}><Landmark /> Visit {town.name}</button>
+        <p>Reputation · {reputation} · {next ? 'Next permit at ' + plans[next].reputation : 'All permits earned'}</p>
+        {!visiting && <button className="new-game" onClick={enter}><Landmark /> Visit {town.name}</button>}
         <p>Market report from <GameDate date={report.date} /></p>
-        {goodIds(game.ship.cargo).map(id => (
+        <div className="switch report-tabs" role="group" aria-label="Town report">
+          {['Market', 'People', 'Production'].map(label =>
+            <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>{label}</button>)}
+        </div>
+        {tab !== 'Market' ? <EconomyReport day={report.economy} production={tab === 'Production'} /> :
+          goodIds(game.ship.cargo).map(id => (
           <section key={id}>
             <h3><img src={goodIcons[id]} alt="" />{goods[id].name}</h3>
             <dl className="quote">
               <div><dt>Stock</dt><dd>{report.stock[id]}</dd></div>
-              <div><dt>Daily production / consumption</dt><dd>{town.production[id]} / {town.consumption[id]}</dd></div>
+              <div><dt>Daily production / consumption</dt><dd>{report.economy.produced[id]} / {report.economy.consumed[id]}</dd></div>
               <div><dt>Buy / sell one</dt><dd>
                 {report.stock[id] ? unitPrice(id, report.stock[id], 'buy') : '—'} / {unitPrice(id, report.stock[id], 'sell')} coins
               </dd></div>
@@ -285,7 +296,7 @@ interface HarborProps extends JourneyProps, TimeControlsProps {
   fraction: () => number
   trading: boolean
   onTrade: (command: TradeCommand) => void
-  onBuild: (command: BuildCommand) => void
+  onBuild: (command: BuildCommand | WorkshopCommand) => void
   bindings: Bindings
   onPanel: (panel: Panel) => void
   onRestart: (scenario: Scenario) => void
@@ -306,6 +317,7 @@ export function Harbor({
   const { location } = game.ship
   const focused = visiting ?? (selected === 'ship'
     ? (location.kind === 'docked' ? location.portId : location.destination) : selected)
+  const census = game.reports[focused]?.economy
   const canTrade = location.kind === 'docked' && location.portId === focused
   const tradeReason = canTrade ? 'Trade (' + bindings.trade.toUpperCase() + ')' : 'Dock in ' + ports[focused].name + ' to trade.'
   const plain = !visiting && (diagnostic || unavailable)
@@ -351,7 +363,12 @@ export function Harbor({
             <button title="Port details" aria-label={ports[focused].name + ' details'} onClick={() => setDetails(true)}>
               <Landmark />
             </button>
-            {plain ? <strong>{ports[focused].name}</strong> : <h1>{ports[focused].name}</h1>}
+            <div className="focus-census">
+              {plain ? <strong>{ports[focused].name}</strong> : <h1>{ports[focused].name}</h1>}
+              {census && <small title={'Last report · ' + game.reports[focused].date}>
+                <UsersRound /> {census.population} · {census.happiness}% happy
+              </small>}
+            </div>
             {!plain && <button className="trade-action" title={tradeReason} disabled={!canTrade}
               aria-label={canTrade ? 'Trade' : tradeReason} onClick={() => onTrading(true)}>
               <Scale />Trade <kbd>{bindings.trade.toUpperCase()}</kbd>
@@ -369,7 +386,7 @@ export function Harbor({
           <Suspense fallback={<p>Drawing the waterfront…</p>}>
             <Town game={game} portId={visiting} running={!controls.paused && !restart} speed={controls.speed}
               leave={() => { setVisiting(undefined); select('ship') }}
-              storage={() => onPanel('storage')} build={onBuild} error={error} />
+              storage={() => onPanel('storage')} report={() => setDetails(true)} build={onBuild} error={error} />
           </Suspense>
         ) : plain ? (
           <DiagnosticJourney game={game} events={events} error={error} onSail={sail} onTrading={onTrading} />
@@ -385,7 +402,7 @@ export function Harbor({
             {!canTrade && location.kind === 'docked' && <p className="map-notice" role="status">{tradeReason}</p>}
           </section>
         )}
-        {details && <PortDetails game={game} portId={focused} enter={enter} close={() => setDetails(false)} />}
+        {details && <PortDetails game={game} visiting={!!visiting} portId={focused} enter={enter} close={() => setDetails(false)} />}
         {trading && location.kind === 'docked' && (
           <TradeWindow game={game} portId={location.portId} error={error}
             paused={controls.paused} onPause={controls.onPause} onTrade={onTrade} onClose={() => onTrading(false)} />

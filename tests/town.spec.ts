@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { newGame } from '../src/sim/newGame'
+import { firstVoyage } from '../src/content/firstVoyage'
+import { applyCommand } from '../src/sim/simulation'
+import { snapshot } from '../src/app/snapshot'
 
 test('earn a permit, build, save, and visit another town while work finishes', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -33,7 +37,7 @@ test('earn a permit, build, save, and visit another town while work finishes', a
   await expect(page.getByText('Warehouse permit granted')).toBeVisible()
   await button('Manage storage').click()
   await button('Rent in Lübeck · 2 coins').click()
-  await page.getByRole('combobox').selectOption('lumber')
+  await page.getByRole('dialog').getByRole('combobox').selectOption('lumber')
   await quantity.fill('4')
   await button('Unload ship').click()
   await button('Close').click()
@@ -87,4 +91,55 @@ test('construction remains accessible without WebGL on a phone', async ({ page }
   await expect(page.getByText(/Use the lot list/)).toBeVisible()
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
   await page.getByRole('button', { name: 'Sea map' }).click()
+})
+
+test('a sawmill needs logs, pays workers, produces lumber and can pause', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const rented = applyCommand(newGame(firstVoyage), { type: 'rent', portId: 'lubeck' })
+  if (!rented.ok) throw new Error(rented.reason)
+  const game = rented.state
+  game.cash = 300
+  game.towns.lubeck.reputation = 4
+  game.warehouses.lubeck!.stock.lumber = 5
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T10:00:01Z'))
+  await page.goto('/')
+  await button('Game menu').click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'workshop.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot(game, 4, 0))),
+  })
+  await button('Load campaign').click()
+  await button('Enter town').click()
+  await expect.poll(async () => {
+    await page.clock.fastForward(500)
+    return button('Build warehouse').isVisible()
+  }).toBe(true)
+  await page.getByLabel('Building', { exact: true }).selectOption('sawmill')
+  await button('Build sawmill').click()
+  await button('Select Market Street').click()
+  await button('Confirm build').click()
+  await button('4×').click()
+  await page.clock.fastForward(30000)
+  await button('Pause').click()
+  await expect(page.getByText('Missing logs', { exact: true })).toBeVisible()
+  await button('Trade').click()
+  await button('Warehouse').click()
+  await page.getByRole('button', { name: /^Logs/ }).click()
+  await page.getByRole('spinbutton').fill('3')
+  await page.getByRole('button', { name: /Buy 3 logs/ }).click()
+  await button('4×').click()
+  await page.clock.fastForward(15000)
+  await button('Pause').click()
+  await expect(page.getByText('Made 4 lumber', { exact: true })).toBeVisible()
+  await expect(page.locator('.town-stock')).toContainText('0 logs · 4 lumber stored')
+  await button('Pause sawmill').click()
+  await expect(button('Resume sawmill')).toBeVisible()
+  await page.getByRole('button', { name: /Households/ }).click()
+  const report = page.getByRole('dialog')
+  await expect(report).toContainText('45 · 4 coins')
+  await expect(report).toContainText('Needs met')
+  await expect(report).toContainText('Happiness')
+  await button('Production').click()
+  await expect(report).toContainText('Forest')
+  await expect(report).toContainText('3 logs → 4 lumber')
 })
