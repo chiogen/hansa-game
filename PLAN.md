@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Steps 1–3 are complete. Run `npm run dev` to buy grain, sail to Rostock, sell the cargo and inspect the ledger. Next is [step 4](#step-4--put-that-voyage-on-the-map), which puts the existing trading loop on a navigable map.
+**Current status** — Steps 1–4 are implemented. The first voyage runs on a two-port map. Automated checks cover map controls, market reports, the full trading loop and voyage accounting. The first-time player playtest below is still open. Next is [step 5](#step-5--let-a-player-keep-a-company), which adds saves, settings and offline support.
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -111,10 +111,10 @@ The player should have enough information to spot the risk. Show how the next un
 
 ## Step 4 — Put that voyage on the map
 
-- [ ] Draw a small stylized Baltic coastline, two selectable harbors and a ship. Start with simple shapes and readable labels. Add fixed-angle pan with WASD, wheel zoom, click selection and a visible route for the selected moving ship. Show destination and arrival time.
-- [ ] Add a destination action, a docked trade action with T as the default shortcut, and clear reasons when either action is unavailable.
-- [ ] Put date, pause and speed at top left. Show the focused town at top center with details and trade actions. Add population and happiness when those values have meaning. Give windows a centered title, help at top left and close at top right.
-- [ ] Add an arrival notice and voyage summary. Include purchase cost, revenue and eventual expenses. Keep a plain diagnostic screen available during development.
+- [x] Draw a small stylized Baltic coastline, two selectable harbors and a ship. Start with simple shapes and readable labels. Add fixed-angle pan with WASD, wheel zoom, click selection and a visible route for the selected moving ship. Show destination and arrival time.
+- [x] Add a destination action, a docked trade action with T as the default shortcut, and clear reasons when either action is unavailable.
+- [x] Put date, pause and speed at top left. Show the focused town at top center with details and trade actions. Add population and happiness when those values have meaning. Give windows a centered title, help at top left and close at top right.
+- [x] Add an arrival notice and voyage summary. Include purchase cost, revenue and eventual expenses. Keep a plain diagnostic screen available during development.
 
 **First playtest** — Give someone the starting ship without explaining the controls. Can they find a bargain, sail, sell, understand their result and choose a return cargo? Watch what they do on the second trip. If they repeat a losing trade, ask what information they used. Fix unclear prices or controls before expanding the map. Automate the successful journey in a browser test using the same two-port scenario.
 

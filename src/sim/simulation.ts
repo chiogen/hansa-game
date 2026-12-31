@@ -43,7 +43,31 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     ...route,
     elapsedTicks: 0,
   }
-  return { ok: true, state: { ...state, ship: { ...ship, location } } }
+  const voyage = {
+    origin: location.origin, destination: location.destination, departureDate: state.date,
+    cargoCost: Object.values(ship.cargoCost).reduce((sum, cost) => sum + cost, 0),
+    ledgerStart: state.ledger.length, openingExpenses: state.operatingCosts,
+  }
+  return { ok: true, state: { ...state, voyage, ship: { ...ship, location } } }
+}
+
+export function voyageSummary(state: GameState) {
+  const { voyage } = state
+  if (!voyage) return null
+  const sales = state.ledger.slice(voyage.ledgerStart).filter(entry => entry.side === 'sell')
+  const revenue = sales.reduce((sum, entry) => sum + entry.total, 0)
+  const costOfSales = sales.reduce((sum, entry) => sum + entry.costBasis, 0)
+  const expenses = state.operatingCosts - voyage.openingExpenses
+  return { ...voyage, revenue, costOfSales, expenses, profit: revenue - costOfSales - expenses }
+}
+
+export function arrivalTime(state: GameState) {
+  const { location } = state.ship
+  if (location.kind !== 'sailing') return null
+  const remaining = voyageTicks(location.laneId) - location.elapsedTicks
+  const minutes = (state.tick % ticksPerDay + remaining) * 1440 / ticksPerDay
+  const iso = new Date(Date.parse(state.date) + minutes * 60_000).toISOString()
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) }
 }
 
 function moveShip(location: ShipLocation, events: GameEvent[]): ShipLocation {

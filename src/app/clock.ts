@@ -33,5 +33,10 @@ export function createClock(advance: (ticks: number) => void) {
     schedule()
   }
 
-  return { setRate, flush }
+  // Rendering can interpolate within a tick, but never declare an arrival.
+  function fraction() {
+    return Math.min(1, (remainder + (performance.now() - previous) * rate) / 1000)
+  }
+
+  return { setRate, flush, fraction }
 }

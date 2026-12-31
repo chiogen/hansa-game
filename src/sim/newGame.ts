@@ -17,6 +17,14 @@ export interface GameState {
   reports: Record<PortId, { date: string, stock: Inventory }>
   ledger: TradeEntry[]
   operatingCosts: number
+  voyage?: {
+    origin: PortId
+    destination: PortId
+    departureDate: string
+    cargoCost: number
+    ledgerStart: number
+    openingExpenses: number
+  }
 }
 
 export function newGame(scenario: Scenario): GameState {

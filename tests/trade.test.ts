@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { firstVoyage, type GoodId, type PortId } from '../src/content/firstVoyage'
 import { newGame, type GameState } from '../src/sim/newGame'
-import { advanceTick, applyCommand, ticksPerDay, type Command } from '../src/sim/simulation'
+import { advanceTick, applyCommand, ticksPerDay, voyageSummary, type Command } from '../src/sim/simulation'
 import { maxQuantity, quoteTrade, tradingProfit, unitPrice, type TradeOrder } from '../src/sim/trade'
 
 const grain: TradeOrder = { shipId: 'seewind', portId: 'lubeck', side: 'buy', good: 'grain', quantity: 10 }
@@ -157,5 +157,21 @@ describe('order validation', () => {
     const next = advanceTick(game).state
     reject(next, {}, /70 coins/)
     expect(trade(next, 'buy', 'grain', 10, 70).cash).toBe(30)
+  })
+})
+
+it('separates unsold cargo from profit and resets the summary on departure', () => {
+  const start = newGame(firstVoyage)
+  expect(voyageSummary(start)).toBeNull()
+  const loaded = trade(start, 'buy', 'grain', 10, 80)
+  const arrived = sail(loaded, 'rostock')
+  expect(voyageSummary(arrived)).toMatchObject({ cargoCost: 80, profit: 0 })
+  const partial = trade(arrived, 'sell', 'grain', 4, 58)
+  partial.operatingCosts = 2
+  expect(voyageSummary(partial)).toMatchObject({
+    cargoCost: 80, costOfSales: 32, revenue: 58, expenses: 2, profit: 24,
+  })
+  expect(voyageSummary(sail(partial, 'lubeck'))).toMatchObject({
+    cargoCost: 48, costOfSales: 0, revenue: 0, expenses: 0, profit: 0,
   })
 })

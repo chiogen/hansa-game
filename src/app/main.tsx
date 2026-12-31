@@ -7,6 +7,7 @@ import { Harbor } from '../ui/Harbor'
 import { createClock, type Speed } from './clock'
 import '../ui/style.css'
 import '../ui/trading.css'
+import '../ui/chart.css'
 
 interface Session {
   game: GameState
@@ -65,6 +66,7 @@ function Campaign({ onRestart }: { onRestart: () => void }) {
   return (
     <Harbor
       {...session}
+      fraction={clock.fraction}
       onSail={destination => dispatch({ type: 'sail', destination })}
       onTrade={dispatch}
       onTrading={trading => setSession(current => ({ ...current, trading, error: undefined }))}

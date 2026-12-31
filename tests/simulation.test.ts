@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createClock, type Speed } from '../src/app/clock'
 import { firstVoyage, type PortId } from '../src/content/firstVoyage'
 import { newGame, type GameState } from '../src/sim/newGame'
-import { advanceTick, applyCommand, departures, type GameEvent } from '../src/sim/simulation'
+import { advanceTick, applyCommand, arrivalTime, departures, type GameEvent } from '../src/sim/simulation'
 
 function sail(state: GameState, destination: PortId) {
   const result = applyCommand(state, { type: 'sail', destination })
@@ -122,5 +122,17 @@ describe('real-time clock', () => {
     vi.advanceTimersByTime(1)
     expect(read().tick).toBe(30)
     expect(read().ship.location.kind).toBe('docked')
+  })
+})
+
+describe('map voyage information', () => {
+  it('keeps the ETA fixed across midnight and clears it when docked', () => {
+    const start = newGame({ ...firstVoyage, startDate: '1370-12-31' })
+    expect(arrivalTime(start)).toBeNull()
+    const crossing = sail(run(start, 15).state, 'rostock')
+    const expected = { date: '1371-01-01', time: '12:00' }
+    expect(arrivalTime(crossing)).toEqual(expected)
+    expect(arrivalTime(run(crossing, 29).state)).toEqual(expected)
+    expect(arrivalTime(run(crossing, 30).state)).toBeNull()
   })
 })

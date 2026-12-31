@@ -1,36 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Coins, Minus, Pause, Play, Plus, Scale, X } from 'lucide-react'
+import { useState } from 'react'
+import { GameWindow } from './GameWindow'
+import { Coins, Minus, Pause, Play, Plus } from 'lucide-react'
 import { goods, ports, type PortId } from '../content/firstVoyage'
 import type { GameState } from '../sim/newGame'
 import { maxQuantity, quoteTrade, tradingProfit, unitPrice, type TradeCommand, type TradeOrder } from '../sim/trade'
 import { GameDate, goodIcons, goodIds } from './market'
-
-interface WindowProps {
-  title: string
-  icon: ReactNode
-  children: ReactNode
-  onClose: () => void
-}
-
-function MarketWindow({ title, icon, children, onClose }: WindowProps) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-
-  return (
-    <dialog ref={ref} className="market-window" aria-label={title} onCancel={onClose}>
-      <div className="panel-heading">
-        {icon}
-        <h2>{title}</h2>
-        <button aria-label="Close" onClick={onClose}><X /></button>
-      </div>
-      {children}
-    </dialog>
-  )
-}
 
 interface TradeProps {
   game: GameState
@@ -76,7 +50,7 @@ export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onC
   }
 
   return (
-    <MarketWindow title={'Trade in ' + ports[portId].name} icon={<Scale />} onClose={onClose}>
+    <GameWindow title={'Trade in ' + ports[portId].name} help="Choose Buy or Sell, a good and a quantity. The next unit can cost more as stock falls. Max respects your balance, supply and hold." onClose={onClose}>
       <div className="ticket">
         <div className="balance">
           <span><Coins /> {game.cash} coins</span>
@@ -145,7 +119,7 @@ export function TradeWindow({ game, portId, paused, error, onPause, onTrade, onC
           {quote.ok && <span><Coins /> {quote.total} coins</span>}
         </button>
       </div>
-    </MarketWindow>
+    </GameWindow>
   )
 }
 
@@ -156,7 +130,7 @@ function Profit({ amount }: { amount: number }) {
 export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () => void }) {
   const profit = tradingProfit(game.ledger)
   return (
-    <MarketWindow title="Trade ledger" icon={<BookOpen />} onClose={onClose}>
+    <GameWindow title="Trade ledger" help="Each sale deducts the original cost of the goods sold. Unsold cargo still has a value and does not count as a loss." onClose={onClose}>
       <div className="accounts">
         <dl className="quote">
           <div><dt>Trading profit</dt><dd><Profit amount={profit} /></dd></div>
@@ -184,6 +158,6 @@ export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () =
           ))}
         </ol>
       </div>
-    </MarketWindow>
+    </GameWindow>
   )
 }

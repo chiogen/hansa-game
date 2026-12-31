@@ -1,13 +1,21 @@
 # Hansa
 
-A single-player Hanseatic trading game built with React, TypeScript and Vite.
-[Step 3 of the roadmap](PLAN.md) starts in Lübeck on 1 May 1370 with a crewed
+A single-player Hanseatic trading game built with React, Three.js, TypeScript and Vite.
+[Step 4 of the roadmap](PLAN.md) starts in Lübeck on 1 May 1370 with a crewed
 ship, ten empty cargo slots and 100 coins.
+
+## Map controls
+
+- Select Lübeck or Rostock to focus the town. The building icon beside its name opens the dated port report. Trade at the current dock with **T** or **Trade**.
+- Select Seewind to focus its current port or sailing destination. The ship's gold ring and dashed course show the active voyage. The destination button starts the crossing.
+- Use **WASD** or drag to pan. Zoom with the wheel or **+** and **−**. The framing button resets the camera.
+- On arrival, open **Voyage summary** to compare departure cargo cost with sales, costs and realized profit at the destination. It updates until the next departure. The ledger keeps the full trading history.
+- The map is a stylized two-port scenario. The illustrated harbor view remains available below the reports in development and opens automatically if WebGL 2 is unavailable.
 
 ## Try a round trip
 
 1. Pause the clock and open **Trade**. Select grain and **Max** to quote ten units for 80 coins. Confirm the purchase.
-2. Select **Sail to Rostock** and resume. Pause when you arrive on 2 May. Each crossing takes one game day.
+2. Select Rostock on the map, choose **Sail to Rostock** and resume. Pause when you arrive on 2 May. Each crossing takes one game day.
 3. Open **Trade** to sell the grain for 130 coins. Open it again and buy ten lumber for 70 coins.
 4. Sail back to Lübeck and sell the lumber on 3 May for 140 coins. Open **Ledger** in the ship panel to check your 220-coin balance and 120-coin profit.
 
@@ -46,7 +54,7 @@ without React or a browser.
 - `npm run typecheck` checks the TypeScript sources and tests.
 - `npm run build` type-checks and writes a production build to `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, sailing, trade confirmations and a complete round trip.
+- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, camera controls, selection, WebGL fallback, trade confirmations and a complete round trip.
 
 For browser tests, install Chromium once with `npx playwright install chromium`
 or set `CHROMIUM_PATH` to an installed Chromium-based browser. The browser and
