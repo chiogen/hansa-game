@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { goodIds, hulls, lanes, portIds, scenarios } from '../content/firstVoyage'
 import { usedSlots, type GameState } from '../sim/newGame'
+import { availableHold, fleet, focus, crossingTime, initialCompany, week } from '../sim/fleet'
+import { validPolicy } from '../sim/office'
 import { validStops } from '../sim/routes'
 import { ticksPerDay, voyageTicks } from '../sim/simulation'
 import { storageCapacity } from '../sim/warehouse'
@@ -17,7 +19,7 @@ const good = z.enum(['grain', 'lumber', 'salt', 'logs', 'cloth'])
 const inventory = z.partialRecord(good, count)
 const location = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('docked'), portId: port }),
-  z.object({ kind: z.literal('sailing'), origin: port, destination: port, laneId: lane, elapsedTicks: count }),
+  z.object({ kind: z.literal('sailing'), origin: port, destination: port, laneId: lane, elapsedTicks: count, duration: count.positive().optional() }),
 ])
 const stop = z.object({
   portId: port,
@@ -72,7 +74,7 @@ const economy = z.object({
     recipe: z.string().max(100), status: z.string().max(100),
   })).max(10),
 })
-const gameSchema = secondGame.extend({
+const thirdGame = secondGame.extend({
   towns: z.partialRecord(port, z.object({
     reputation: count, economy,
     sites: z.partialRecord(lot, z.object({
@@ -82,8 +84,35 @@ const gameSchema = secondGame.extend({
   reports: z.partialRecord(port, z.object({ date, stock: inventory, economy })),
 })
 
+const hullId = z.enum(['cog', 'snaikka'])
+const shipId = z.string().regex(/^(seewind|ship-[1-9][0-9]*)$/)
+const vessel = thirdGame.pick({ voyage: true, route: true }).extend({
+  ship: thirdGame.shape.ship.extend({
+    id: shipId, hullId, wear: percent, reinforced: z.boolean(), leaderId: shipId.optional(),
+    payday: count, expenses: count,
+  }),
+})
+const gameSchema = thirdGame.extend({
+  ...vessel.shape,
+  otherShips: z.array(vessel),
+  ledger: z.array(thirdGame.shape.ledger.element.extend({ shipId: z.string() })),
+  orders: z.array(z.object({
+    kind: z.enum(['construct', 'repair', 'upgrade', 'job']), portId: port, hullId, shipId,
+    start: count, finish: count, name: z.string().min(1).max(64), price: count,
+  })),
+  offices: z.partialRecord(port, z.object({
+    active: z.boolean(), good, reserve: count, quantity: count.positive(), maxBuy: count,
+    minSell: count, status: z.string().max(250),
+  })),
+  jobIncome: count,
+  spending: z.object({
+    wages: count, repairs: count, ships: count, upgrades: count,
+    rent: count, payroll: count, administrators: count, offices: count,
+  }),
+})
+
 export interface Snapshot {
-  version: 3
+  version: 4
   scenarioVersion: 1
   savedAt: string
   speed: Speed
@@ -92,14 +121,13 @@ export interface Snapshot {
 }
 
 const envelope = z.object({
-  version: z.literal(3), scenarioVersion: z.literal(1), savedAt: z.iso.datetime(),
+  version: z.literal(4), scenarioVersion: z.literal(1), savedAt: z.iso.datetime(),
   speed: z.literal([0.5, 1, 2, 4]), fraction: z.number().min(0).lt(1), game: gameSchema,
 })
 
 function consistent(game: GameState) {
   const scenario = scenarios[game.scenarioId]
-  const { ship, route, voyage, ledger } = game
-  const { location } = ship
+  const { ship, ledger } = game
   const towns = portIds(scenario.stocks)
   const goods = goodIds(scenario.ship.cargo)
   const inventories = [ship.cargo, ship.cargoCost, ...Object.values(game.stocks), ...Object.values(game.unmetDemand)]
@@ -132,26 +160,66 @@ function consistent(game: GameState) {
     if (!game.reports[id] || !storageCapacity(game, id) || usedSlots(depot.stock) > storageCapacity(game, id)) return false
     inventories.push(depot.stock, depot.cost)
   }
+  const vessels = fleet(game)
+  const ids = new Set(vessels.map(v => v.ship.id))
+  if (!ids.has('seewind') || ids.size !== vessels.length) return false
+  if (Object.values(game.spending).reduce((a,b) => a+b,0) > game.operatingCosts) return false
+  for (const id of portIds(game.offices)) {
+    if (!game.reports[id] || !validPolicy(game, game.offices[id]!)) return false
+  }
+  const built = new Set(['seewind'])
+  const pendingIds = new Set<string>()
+  for (const [index, order] of game.orders.entries()) {
+    if (!game.reports[order.portId] || order.finish <= order.start || order.start > game.tick) return false
+    const target = vessels.find(v => v.ship.id === order.shipId)?.ship
+    const active = order.finish > game.tick
+    if (order.kind === 'construct') {
+      if (order.shipId !== 'ship-' + (index+1) || active === !!target) return false
+      if (target) {
+        if (target.hullId !== order.hullId || target.name !== order.name) return false
+        built.add(target.id)
+      }
+    } else {
+      if (!target || target.hullId !== order.hullId) return false
+      if (active && (target.location.kind !== 'docked' || target.location.portId !== order.portId ||
+          pendingIds.has(target.id))) return false
+      if (active) pendingIds.add(target.id)
+    }
+  }
+  if (built.size !== ids.size) return false
+  if (ledger.some(entry => entry.tick > game.tick || !game.reports[entry.portId] || !goods.includes(entry.good) ||
+      (!ids.has(entry.shipId) && !(game.offices[entry.portId] && entry.shipId === 'office-' + entry.portId)))) return false
+  for (const { ship, voyage, route } of vessels) {
+    const selected = focus(game, ship.id)
+    const { location } = ship
+    inventories.push(ship.cargo, ship.cargoCost)
+    if (ship.crew > hulls[ship.hullId].requiredCrew || usedSlots(ship.cargo) > availableHold(selected)) return false
+    if (ship.leaderId) {
+      const leader = vessels.find(v => v.ship.id === ship.leaderId)
+      if (!leader || leader.ship.leaderId || route?.active ||
+          JSON.stringify(leader.ship.location) !== JSON.stringify(location)) return false
+    }
+    if (voyage && (voyage.ledgerStart > ledger.length || !towns.includes(voyage.origin) ||
+        !towns.includes(voyage.destination) || voyage.openingExpenses > ship.expenses)) return false
+    if (location.kind === 'sailing') {
+      const ends: readonly string[] = lanes[location.laneId].ports
+      if (!game.knownLanes.includes(location.laneId) || (location.duration ?? voyageTicks(location.laneId)) !== crossingTime(selected, location.laneId) ||
+          location.elapsedTicks >= (location.duration ?? voyageTicks(location.laneId)) ||
+          location.origin === location.destination || !ends.includes(location.origin) || !ends.includes(location.destination) ||
+          voyage?.destination !== location.destination || voyage.origin !== location.origin) return false
+    } else if (!game.reports[location.portId] || (voyage && voyage.destination !== location.portId)) return false
+    if (route && (!validStops(game, route.stops) || route.next >= route.stops.length || route.lastTick > game.tick ||
+        route.ledgerStart > ledger.length || route.started > route.lastTick || route.idleTicks > game.tick ||
+        route.expenses > game.operatingCosts ||
+        (route.active && (location.kind !== 'sailing' || route.stops[route.next].portId !== location.destination)))) return false
+  }
   if (!inventories.every(inv => goods.every(id => Object.hasOwn(inv, id)) && Object.keys(inv).length === goods.length)) return false
-  if (ledger.some(entry => entry.tick > game.tick || !game.reports[entry.portId] || !goods.includes(entry.good))) return false
-  if (voyage && (voyage.ledgerStart > ledger.length || !towns.includes(voyage.origin) ||
-      !towns.includes(voyage.destination) || voyage.openingExpenses > game.operatingCosts)) return false
-  if (location.kind === 'sailing') {
-    const ends: readonly string[] = lanes[location.laneId].ports
-    if (!game.knownLanes.includes(location.laneId) || location.elapsedTicks >= voyageTicks(location.laneId) ||
-        location.origin === location.destination || !ends.includes(location.origin) || !ends.includes(location.destination) ||
-        voyage?.destination !== location.destination || voyage.origin !== location.origin) return false
-  } else if (!game.reports[location.portId] || (voyage && voyage.destination !== location.portId)) return false
-  if (route && (!validStops(game, route.stops) || route.next >= route.stops.length || route.lastTick > game.tick ||
-      route.ledgerStart > ledger.length || route.started > route.lastTick || route.idleTicks > game.tick ||
-      route.expenses > game.operatingCosts ||
-      (route.active && (location.kind !== 'sailing' || route.stops[route.next].portId !== location.destination)))) return false
   return true
 }
 
 export function readSnapshot(input: unknown): Snapshot {
   if (input && typeof input === 'object' && 'version' in input &&
-      ((input.version !== 1 && input.version !== 2 && input.version !== 3) || !('scenarioVersion' in input) || input.scenarioVersion !== 1)) {
+      ((input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4) || !('scenarioVersion' in input) || input.scenarioVersion !== 1)) {
     throw new Error('Unsupported save version. Choose another save or backup.')
   }
   // The first two formats share the original inventories. Only version 2
@@ -186,6 +254,17 @@ export function readSnapshot(input: unknown): Snapshot {
       input = { ...old.data, version: 3, game: { ...game, ship, towns, stocks, reports, warehouses, unmetDemand } }
     }
   }
+  if (input && typeof input === 'object' && 'version' in input && input.version === 3) {
+    const old = envelope.extend({ version: z.literal(3), game: thirdGame }).safeParse(input)
+    if (old.success) {
+      const { game } = old.data
+      const ship = { ...game.ship, wear: 0, reinforced: false, payday: game.tick+week, expenses: 0 }
+      // Older voyages counted all company expenses. Start the new ship-only counters here.
+      if (game.voyage) game.voyage.openingExpenses = 0
+      if (game.route) game.route.expenses = 0
+      input = { ...old.data, version: 4, game: { ...game, ...initialCompany(), ship } }
+    }
+  }
   const parsed = envelope.safeParse(input)
   if (!parsed.success || !consistent(parsed.data.game)) {
     throw new Error('Damaged or incomplete save. Choose another slot or backup.')
@@ -195,6 +274,6 @@ export function readSnapshot(input: unknown): Snapshot {
 
 export function snapshot(game: GameState, speed: Speed, fraction: number): Snapshot {
   return readSnapshot({
-    version: 3, scenarioVersion: 1, savedAt: new Date().toISOString(), game, speed, fraction,
+    version: 4, scenarioVersion: 1, savedAt: new Date().toISOString(), game, speed, fraction,
   })
 }

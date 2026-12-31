@@ -156,7 +156,7 @@ describe('private production', () => {
       delete inv.cloth
     }
     const save = readSnapshot(old)
-    expect(save.version).toBe(3)
+    expect(save.version).toBe(4)
     expect(save.game.towns.lubeck.sites.mill).toMatchObject({ start: 0, kind: 'warehouse' })
     expect(save.game.stocks.lubeck.logs).toBe(12)
     expect(save.game.ship.cargo.cloth).toBe(0)

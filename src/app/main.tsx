@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { firstVoyage, type Scenario } from '../content/firstVoyage'
+import { firstVoyage, type PortId, type Scenario } from '../content/firstVoyage'
 import { newGame, type GameState } from '../sim/newGame'
 import { advanceTick, applyCommand, type Command, type GameEvent } from '../sim/simulation'
 import { GameMenu } from '../ui/GameMenu'
@@ -9,6 +9,8 @@ import { RouteEditor } from '../ui/RouteEditor'
 import { readBindings } from './bindings'
 import { hasSaves, writeSave } from './saves'
 import { snapshot, type Snapshot } from './snapshot'
+import { Fleet } from '../ui/Fleet'
+import { Shipyard } from '../ui/Shipyard'
 import { Harbor } from '../ui/Harbor'
 import { createClock, type Speed } from './clock'
 import '../ui/style.css'
@@ -16,6 +18,7 @@ import '../ui/trading.css'
 import '../ui/chart.css'
 import '../ui/management.css'
 import '../ui/town.css'
+import '../ui/fleet.css'
 
 interface Session {
   game: GameState
@@ -39,7 +42,7 @@ function advance(session: Session, count: number): Session {
   return { ...session, game, events }
 }
 
-export type Panel = 'menu' | 'storage' | 'route'
+export type Panel = 'menu' | 'storage' | 'route' | 'fleet' | 'yard'
 
 interface CampaignProps {
   start: Scenario | Snapshot
@@ -49,6 +52,7 @@ interface CampaignProps {
 
 function Campaign({ start, startPaused, replace }: CampaignProps) {
   const saved = 'game' in start ? start : undefined
+  const [yardPort, setYardPort] = useState<PortId>()
   const [panel, setPanel] = useState<Panel>()
   const [bindings, setBindings] = useState(readBindings)
   const [saveError, setSaveError] = useState(false)
@@ -85,7 +89,8 @@ function Campaign({ start, startPaused, replace }: CampaignProps) {
     void autosave()
   }, [session.game, speed])
 
-  function showPanel(next?: Panel) {
+  function showPanel(next?: Panel, portId?: PortId) {
+    setYardPort(portId)
     setSession(current => ({ ...current, error: undefined }))
     setPanel(next)
   }
@@ -97,7 +102,7 @@ function Campaign({ start, startPaused, replace }: CampaignProps) {
       if (!result.ok) return { ...current, error: result.reason }
       return {
         game: result.state,
-        events: command.type === 'sail' ? [] : current.events,
+        events: command.type === 'sail' || command.type === 'selectShip' ? [] : current.events,
         trading: false,
       }
     })
@@ -106,7 +111,7 @@ function Campaign({ start, startPaused, replace }: CampaignProps) {
   const close = () => showPanel()
   return (
     <>
-      <Harbor
+      <Harbor key={session.game.ship.id}
         {...session}
         fraction={clock.fraction}
         onSail={destination => dispatch({ type: 'sail', destination })}
@@ -127,6 +132,8 @@ function Campaign({ start, startPaused, replace }: CampaignProps) {
       {panel === 'menu' && <GameMenu capture={() => snapshot(session.game, speed, clock.fraction())}
         onLoad={replace} onClose={close} bindings={bindings} setBindings={setBindings} />}
       {panel === 'storage' && <Storage {...session} dispatch={dispatch} onClose={close} />}
+      {panel === 'fleet' && <Fleet {...session} dispatch={dispatch} onPanel={showPanel} onClose={close} />}
+      {panel === 'yard' && yardPort && <Shipyard {...session} dispatch={dispatch} portId={yardPort} onClose={close} />}
       {panel === 'route' && <RouteEditor {...session} dispatch={dispatch} onClose={close} />}
     </>
   )

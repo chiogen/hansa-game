@@ -9,6 +9,7 @@ import type { Bindings } from '../app/bindings'
 interface MapProps {
   sandbox: boolean
   bindings: Bindings
+  otherShips: GameState['otherShips']
   ship: GameState['ship']
   selected: Selection
   running: boolean
@@ -17,7 +18,7 @@ interface MapProps {
   onUnavailable: () => void
 }
 
-export function BalticMap({ sandbox, bindings, ship, selected, running, fraction, onSelect, onUnavailable }: MapProps) {
+export function BalticMap({ sandbox, bindings, ship, otherShips, selected, running, fraction, onSelect, onUnavailable }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const lubeck = useRef<HTMLButtonElement>(null)
   const rostock = useRef<HTMLButtonElement>(null)
@@ -28,7 +29,7 @@ export function BalticMap({ sandbox, bindings, ship, selected, running, fraction
 
   useEffect(() => {
     const labels = { wismar: wismar.current ?? undefined, lubeck: lubeck.current!, rostock: rostock.current!, ship: vessel.current! }
-    const view = createChart(canvas.current!, labels, { location, selected, running, fraction, bindings })
+    const view = createChart(canvas.current!, labels, { location, hullId: ship.hullId, others: otherShips.map(v => v.ship), selected, running, fraction, bindings })
     if (!view) {
       onUnavailable()
       return
@@ -41,8 +42,8 @@ export function BalticMap({ sandbox, bindings, ship, selected, running, fraction
   }, [])
 
   useEffect(() => {
-    chart.current?.update({ location, selected, running, fraction, bindings })
-  }, [location, selected, running, fraction, bindings])
+    chart.current?.update({ location, hullId: ship.hullId, others: otherShips.map(v => v.ship), selected, running, fraction, bindings })
+  }, [location, otherShips, selected, running, fraction, bindings])
 
   const description = selected === 'ship' && location.kind === 'sailing'
     ? 'Route from ' + ports[location.origin].name + ' to ' + ports[location.destination].name

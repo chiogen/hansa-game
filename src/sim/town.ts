@@ -27,8 +27,12 @@ export function initialTowns(stocks: GameState['stocks']): GameState['towns'] {
   }]))
 }
 
+export function completionTick(start: number, days: number) {
+  return start + days * ticksPerDay
+}
+
 export function finishTick(site: Site) {
-  return site.start + plans[site.kind].days * ticksPerDay
+  return completionTick(site.start, plans[site.kind].days)
 }
 
 export function countBuilt(town: Town, tick: number, kind: Building) {
@@ -59,23 +63,30 @@ export function buildProblem(game: GameState, portId: PortId, lot: LotId, kind: 
   if (game.cash < plan.coins) return 'You need ' + plan.coins + ' coins for construction.'
 }
 
+// Town and shipyard projects draw from the same local materials at average cost.
+export function consumeLumber(game: GameState, portId: PortId, quantity: number) {
+  if (!quantity) return { warehouses: game.warehouses, basis: 0 }
+  const depot = game.warehouses[portId]!
+  const basis = Math.round(depot.cost.lumber * quantity / depot.stock.lumber)
+  const stock = { ...depot.stock, lumber: depot.stock.lumber - quantity }
+  const cost = { ...depot.cost, lumber: depot.cost.lumber - basis }
+  return { warehouses: { ...game.warehouses, [portId]: { ...depot, stock, cost } }, basis }
+}
+
 export function build(game: GameState, command: BuildCommand): CommandResult {
   const { portId, lot } = command
   const kind = command.type === 'buildWarehouse' ? 'warehouse' : command.kind
   const reason = buildProblem(game, portId, lot, kind)
   if (reason) return { ok: false, reason }
   const plan = plans[kind]
-  const depot = game.warehouses[portId]!
   const town = game.towns[portId]
-  const basis = Math.round(depot.cost.lumber * plan.lumber / depot.stock.lumber)
-  const stock = { ...depot.stock, lumber: depot.stock.lumber - plan.lumber }
-  const cost = { ...depot.cost, lumber: depot.cost.lumber - basis }
+  const { warehouses, basis } = consumeLumber(game, portId, plan.lumber)
   const site = { kind, start: game.tick, worked: 0, paused: false }
   return { ok: true, state: {
     ...game,
     cash: game.cash - plan.coins,
     operatingCosts: game.operatingCosts + plan.coins + basis,
-    warehouses: { ...game.warehouses, [portId]: { ...depot, stock, cost } },
+    warehouses,
     towns: { ...game.towns, [portId]: { ...town, sites: { ...town.sites, [lot]: site } } },
   } }
 }

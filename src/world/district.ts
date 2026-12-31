@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { lots, lotIds, type Building } from '../content/town'
 import type { PortId } from '../content/firstVoyage'
-import { merchantCog } from './cog'
+import { merchantShip } from './cog'
 import { scenery } from './scenery'
 
 const timber = '#69402a'
@@ -177,7 +177,7 @@ export function district(port: PortId) {
   }
   const group = batch.finish()
   for (const x of [-8,8.6]) {
-    const boat = merchantCog()
+    const boat = merchantShip()
     boat.scale.setScalar(2.15)
     boat.position.set(x,-.57,10.26)
     boat.rotation.y = x < 0 ? .08 : -.18

@@ -1,4 +1,5 @@
-import { emptyInventory, goods, hulls, type GoodId, type PortId } from '../content/firstVoyage'
+import { availableHold } from './fleet'
+import { emptyInventory, goods, type GoodId, type PortId } from '../content/firstVoyage'
 import { usedSlots, type GameState } from './newGame'
 import { ownedCapacity } from './town'
 import type { CommandResult } from './commands'
@@ -20,6 +21,7 @@ export function chargeRent(state: GameState, amount: number) {
   return {
     ...state, cash: state.cash - paid, rentDue: debt - paid,
     operatingCosts: state.operatingCosts + amount,
+    spending: { ...state.spending, rent: state.spending.rent + amount },
   }
 }
 
@@ -56,7 +58,7 @@ export function storeCargo(state: GameState, command: StorageCommand): CommandRe
   if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Object.hasOwn(source, good) || source[good] < quantity) {
     return { ok: false, reason: 'Choose a whole quantity available at the source.' }
   }
-  const space = loading ? hulls[ship.hullId].capacity - usedSlots(ship.cargo) : storageCapacity(state, portId) - usedSlots(depot.stock)
+  const space = loading ? availableHold(state) - usedSlots(ship.cargo) : storageCapacity(state, portId) - usedSlots(depot.stock)
   if (space < quantity * goods[good].slots) return { ok: false, reason: 'Not enough free space.' }
 
   const units = loading ? quantity : -quantity

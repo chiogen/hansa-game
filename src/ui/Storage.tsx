@@ -29,6 +29,9 @@ export function Storage({ game, error, onClose, dispatch }: StorageProps) {
         <thead><tr><th>Location</th>{goodIds(cargo).map(id => <th key={id}>{goods[id].name}</th>)}</tr></thead>
         <tbody>
           <tr><th>{game.ship.name}</th>{Object.entries(cargo).map(([id, n]) => <td key={id}>{n}</td>)}</tr>
+          {game.otherShips.map(({ ship }) => <tr key={ship.id}>
+            <th>{ship.name}</th>{goodIds(cargo).map(id => <td key={id}>{ship.cargo[id]}</td>)}
+          </tr>)}
           {portIds(game.warehouses).map(id => <tr key={id}>
             <th>{ports[id].name}</th>{goodIds(cargo).map(g => <td key={g}>{game.warehouses[id]!.stock[g]}</td>)}
           </tr>)}

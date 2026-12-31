@@ -202,6 +202,7 @@ function runPort(game: GameState, id: PortId, events: GameEvent[]): GameState {
   }
   return {
     ...game, cash: game.cash-payroll, operatingCosts: game.operatingCosts+payroll,
+    spending: { ...game.spending, payroll: game.spending.payroll+payroll },
     stocks: { ...game.stocks, [id]: stock }, unmetDemand: { ...game.unmetDemand, [id]: { ...missing } },
     warehouses: depot ? { ...game.warehouses, [id]: depot } : game.warehouses,
     towns: { ...game.towns, [id]: { ...town, economy, sites } },

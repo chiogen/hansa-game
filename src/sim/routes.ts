@@ -1,4 +1,5 @@
-import { goods, hulls, ports, type GoodId, type PortId } from '../content/firstVoyage'
+import { availableHold, convoy, focus, groupExpenses, sailingProblem } from './fleet'
+import { goods, ports, type GoodId, type PortId } from '../content/firstVoyage'
 import { applyDirectCommand, departures, type CommandResult, type DirectCommand } from './commands'
 import { usedSlots, type GameState } from './newGame'
 import { maxQuantity, quoteTrade, tradingProfit, unitPrice } from './trade'
@@ -37,6 +38,7 @@ export function validStops(game: GameState, stops: Stop[]) {
 }
 
 export function configureRoute(state: GameState, command: RouteCommand): CommandResult {
+  if (state.ship.leaderId) return { ok: false, reason: 'Assign routes to the convoy leader.' }
   const { route } = state
   if (command.type === 'pauseRoute') {
     if (!route?.active) return { ok: false, reason: 'No route running.' }
@@ -54,7 +56,7 @@ export function configureRoute(state: GameState, command: RouteCommand): Command
   const ordered = structuredClone([...stops.slice(start), ...stops.slice(0, start)])
   const next: RouteState = {
     stops: ordered, next: 0, active: true, lastTick: -1,
-    started: state.tick, ledgerStart: state.ledger.length, expenses: state.operatingCosts,
+    started: state.tick, ledgerStart: state.ledger.length, expenses: groupExpenses(state),
     idleTicks: route?.idleTicks ?? 0,
     lastTrip: route?.lastTrip, notices: [],
   }
@@ -68,7 +70,7 @@ function planAction(state: GameState, portId: PortId, action: RouteAction): { co
     const depot = state.warehouses[portId]
     if (!depot) return { reason: 'No rented warehouse' }
     const available = kind === 'load' ? depot.stock[good] - limit : ship.cargo[good]
-    const space = kind === 'load' ? hulls[ship.hullId].capacity - usedSlots(ship.cargo) : storageCapacity(state, portId) - usedSlots(depot.stock)
+    const space = kind === 'load' ? availableHold(state) - usedSlots(ship.cargo) : storageCapacity(state, portId) - usedSlots(depot.stock)
     const count = Math.min(quantity, available, Math.floor(space / goods[good].slots))
     const reason = count >= quantity ? undefined : count < available ? 'No more free space' :
       kind === 'load' && limit > 0 ? 'Warehouse reserve reached' : 'No more stock'
@@ -116,26 +118,40 @@ export function processStop(state: GameState): GameState {
   if (portId !== location.portId || !departures(state).some(stop => stop.destination === destination)) {
     return pause('No available lane to next stop')
   }
-  if (state.ship.crew < hulls[state.ship.hullId].requiredCrew) return pause('Crew required')
+  const blocked = sailingProblem(state)
+  if (blocked) return pause(blocked)
+  const owner = state.ship.id
+  const members = convoy(state)
+  // Each quantity is shared by the convoy. Fill the leader first, repricing
+  // against the changed market before allocating the rest to another hold.
   for (const action of actions) {
-    const { command, reason } = planAction(state, portId, action)
-    if (reason) notice(action.kind + ' ' + goods[action.good].name + ' · ' + reason)
-    if (!command) continue
-    const result = applyDirectCommand(state, command)
-    if (result.ok) state = result.state
-    else notice(result.reason)
+    let remaining = action.quantity
+    let reason: string | undefined
+    for (const member of members) {
+      const current = focus(state, member.id)
+      const plan = planAction(current, portId, { ...action, quantity: remaining })
+      reason = plan.reason
+      const command = plan.command
+      if (!command || (command.type !== 'transfer' && command.type !== 'trade')) continue
+      const result = applyDirectCommand(current, command)
+      if (!result.ok) { reason = result.reason; continue }
+      state = focus(result.state, owner)
+      remaining -= command.type === 'trade' ? command.order.quantity : command.quantity
+      if (!remaining) break
+    }
+    if (remaining && reason) notice(action.kind + ' ' + goods[action.good].name + ' · ' + reason)
   }
   // Sales of return cargo belong to the loop that just ended.
   if (route.next === 0 && route.lastTick >= 0) {
-    const trades = state.ledger.slice(route.ledgerStart)
+    const trades = state.ledger.slice(route.ledgerStart).filter(t => members.some(ship => ship.id === t.shipId))
     updated.lastTrip = {
       revenue: trades.reduce((sum, entry) => sum + (entry.side === 'sell' ? entry.total : 0), 0),
-      profit: tradingProfit(trades) - (state.operatingCosts - route.expenses),
+      profit: tradingProfit(trades) - (groupExpenses(state) - route.expenses),
       ticks: state.tick - route.started,
     }
     updated.started = state.tick
     updated.ledgerStart = state.ledger.length
-    updated.expenses = state.operatingCosts
+    updated.expenses = groupExpenses(state)
   }
   const sailing = applyDirectCommand(state, { type: 'sail', destination })
   if (!sailing.ok) return pause(sailing.reason)

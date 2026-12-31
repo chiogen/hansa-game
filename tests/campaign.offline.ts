@@ -30,4 +30,7 @@ test('reload offline halfway through an automated crossing and complete the same
   await button('Enter town').click()
   await expect(page.getByRole('region', { name: 'Lübeck town' })).toBeVisible()
   await expect(page.locator('.town-scene canvas')).toBeVisible()
+  await button('Shipyard').click()
+  await expect(page.getByRole('dialog')).toContainText('Snaikka')
+  await expect(button('Confirm order')).toBeDisabled()
 })

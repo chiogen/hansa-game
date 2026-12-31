@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { coastline, harbors, lanePoint } from './coast'
-import { merchantCog } from './cog'
+import { merchantShip } from './cog'
 import type { Bindings } from '../app/bindings'
-import type { PortId } from '../content/firstVoyage'
-import type { ShipLocation } from '../sim/newGame'
+import type { HullId, PortId } from '../content/firstVoyage'
+import type { Ship, ShipLocation } from '../sim/newGame'
 import { voyageTicks } from '../sim/simulation'
 
 export type Selection = PortId | 'ship'
 export type ChartState = {
+  hullId: HullId
+  others: Ship[]
   location: ShipLocation
   selected: Selection
   running: boolean
@@ -33,7 +35,9 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
   sun.shadow.mapSize.set(2048, 1024)
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, far: 70 })
   sun.shadow.normalBias = 0.025
-  const ship = merchantCog()
+  const ship = merchantShip(initial.hullId)
+  const companions: THREE.Group[] = []
+  const underway = () => state.location.kind === 'sailing' || state.others.some(s => s.location.kind === 'sailing')
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.12, 48),
     new THREE.MeshBasicMaterial({ color: '#ffe098' }))
   ring.rotation.x = -Math.PI / 2
@@ -74,7 +78,7 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
     const origin = moving ? location.origin : location.portId
     const destination = moving ? location.destination : location.portId
     lastFraction = state.fraction()
-    const along = moving ? (location.elapsedTicks + lastFraction) / voyageTicks(location.laneId) : 0
+    const along = moving ? (location.elapsedTicks + lastFraction) / (location.duration ?? voyageTicks(location.laneId)) : 0
     const westbound = moving ? harbors[destination].berth[0] < harbors[origin].berth[0] : origin === 'rostock'
     if (moving && drawnLane !== origin + destination) {
       drawnLane = origin + destination
@@ -84,6 +88,26 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
     }
     ship.position.copy(lanePoint(origin, destination, along))
     ship.scale.set(westbound ? -1 : 1, 1, 1).multiplyScalar(Math.max(1, 26 / scale))
+    const positions = [ship.position]
+    state.others.forEach(({ location: other, hullId }, i) => {
+      if (!companions[i]) {
+        companions[i] = merchantShip(hullId)
+        scene.add(companions[i])
+      }
+      const model = companions[i]
+      const sailing = other.kind === 'sailing'
+      const from = sailing ? other.origin : other.portId
+      const to = sailing ? other.destination : other.portId
+      const progress = sailing ? (other.elapsedTicks + lastFraction) / (other.duration ?? voyageTicks(other.laneId)) : 0
+      model.position.copy(lanePoint(from, to, progress))
+      // Spread ships sharing a berth toward open water.
+      while (positions.some(p => p.distanceTo(model.position) < 1.65)) {
+        model.position.x += model.position.x < 0 ? 1.65 : -1.65
+        model.position.z -= 0.65
+      }
+      positions.push(model.position)
+      model.scale.set(harbors[to].berth[0] < harbors[from].berth[0] ? -1 : 1, 1, 1).multiplyScalar((hullId === 'snaikka' ? 0.65 : 0.78) * ship.scale.y)
+    })
     ring.position.copy(ship.position)
     ring.scale.setScalar(Math.abs(ship.scale.x))
     ring.visible = selected === 'ship'
@@ -105,7 +129,7 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
   function animate(now: number) {
     frame = 0
     const elapsed = Math.min(now - lastFrame, 60)
-    const moving = state.running && state.location.kind === 'sailing' && state.fraction() !== lastFraction
+    const moving = state.running && underway() && state.fraction() !== lastFraction
     if (elapsed >= 30 && (keys.size || moving)) {
       lastFrame = now
       const step = elapsed * 0.42 / scale
@@ -115,7 +139,7 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
       if (keys.has('d')) x += step
       draw()
     }
-    if (keys.size || (state.running && state.location.kind === 'sailing' && lastFraction < 1)) requestFrame()
+    if (keys.size || (state.running && underway() && lastFraction < 1)) requestFrame()
   }
   function requestFrame() {
     if (!frame) frame = requestAnimationFrame(animate)
@@ -181,7 +205,7 @@ export function createChart(canvas: HTMLCanvasElement, labels: Record<Exclude<Se
     update(next: ChartState) {
       state = next
       draw()
-      if (state.running && state.location.kind === 'sailing') requestFrame()
+      if (state.running && underway()) requestFrame()
     },
     dispose() {
       cancelAnimationFrame(frame)

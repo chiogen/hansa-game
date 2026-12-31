@@ -1,4 +1,4 @@
-.enter-town, .back-map, .plot {
+.enter-town, .back-map, .yard-marker, .plot {
   position: absolute;
   z-index: 2;
   color: #ffe4ab;
@@ -11,7 +11,7 @@
 }
 .enter-town { top: 16px; right: 20px }
 .back-map { left: 18px; top: 18px }
-.enter-town:hover, .back-map:hover, .plot:hover, .plot[aria-pressed=true] { background: #28444b; color: white }
+.enter-town:hover, .back-map:hover, .yard-marker:hover, .plot:hover, .plot[aria-pressed=true] { background: #28444b; color: white }
 .enter-town svg, .district button svg { width: 18px; height: 18px }
 .district {
   display: grid;

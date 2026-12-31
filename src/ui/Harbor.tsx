@@ -10,7 +10,8 @@ import type { Selection } from '../world/chart'
 import {
   Anchor, BookOpen, CalendarDays, Coins, Compass, Landmark, Map, Menu, Route, Warehouse, PackageOpen, Pause, Play, Plus, Sailboat, Scale, ScrollText, StepForward, UsersRound, Waves,
 } from 'lucide-react'
-import { coastalTrade, firstVoyage, goods, hulls, lanes, ports, type PortId, type Scenario } from '../content/firstVoyage'
+import { coastalTrade, firstVoyage, goods, hulls, type LaneId, ports, type PortId, type Scenario } from '../content/firstVoyage'
+import { availableHold, crossingTime, sailingProblem } from '../sim/fleet'
 import { usedSlots, type GameState } from '../sim/newGame'
 import { arrivalTime, departures, ticksPerDay, voyageSummary, voyageTicks, type GameEvent } from '../sim/simulation'
 import { speeds, type Speed } from '../app/clock'
@@ -21,11 +22,18 @@ import { GameDate, goodIcons, goodIds } from './market'
 const Town = lazy(() => import('./Town').then(module => ({ default: module.Town })))
 const BalticMap = lazy(() => import('./BalticMap').then(module => ({ default: module.BalticMap })))
 
-function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel) => void }) {
+function latestReceipt({ ledger, ship }: GameState) {
+  for (let i = ledger.length - 1; i >= 0; i--) {
+    if (ledger[i].shipId === ship.id) return ledger[i]
+  }
+}
+
+function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel, portId?: PortId) => void }) {
   const [showLedger, setShowLedger] = useState(false)
   const { ship } = game
-  const latest = game.ledger.at(-1)
+  const latest = latestReceipt(game)
   const hull = hulls[ship.hullId]
+  const capacity = availableHold(game)
   const used = usedSlots(ship.cargo)
 
   return (
@@ -33,7 +41,8 @@ function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel) =>
       <div className="panel-heading">
         <Sailboat />
         <h2>{ship.name}</h2>
-        <span className="hull">{hull.name}</span>
+        <span className="hull">{hull.name} · {ship.wear}% wear</span>
+        <button className="fleet-link" onClick={() => onPanel('fleet')}>Fleet</button>
       </div>
       <div className="manifest">
         <div className="stat">
@@ -42,10 +51,10 @@ function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel) =>
         </div>
         <div className="stat">
           <PackageOpen /> Cargo hold
-          <strong>{used} / {hull.capacity}</strong>
+          <strong>{used} / {capacity}</strong>
         </div>
         <div className="slots" aria-hidden="true">
-          {Array.from({ length: hull.capacity }, (_, i) =>
+          {Array.from({ length: capacity }, (_, i) =>
             <span key={i} className={i < used ? 'filled' : ''} />
           )}
         </div>
@@ -56,7 +65,7 @@ function Vessel({ game, onPanel }: { game: GameState, onPanel: (panel: Panel) =>
         </div>
         <div className="ship-actions">
           <button onClick={() => onPanel('storage')}><Warehouse /> Warehouses</button>
-          <button onClick={() => onPanel('route')}><Route /> Trade route{game.route && (game.route.active ? ' · On' : ' · Off')}</button>
+          <button onClick={() => onPanel(ship.leaderId ? 'fleet' : 'route')}><Route /> {ship.leaderId ? 'Convoy' : 'Trade route'}{game.route && (game.route.active ? ' · On' : ' · Off')}</button>
         </div>
         {latest && <p role="status" className="receipt">
           {latest.side === 'buy' ? 'Bought' : 'Sold'} {latest.quantity} {goods[latest.good].name.toLowerCase()} for {latest.total} coins
@@ -151,10 +160,16 @@ interface JourneyProps {
   onTrading: (open: boolean) => void
 }
 
+function passageLength(game: GameState, lane: LaneId) {
+  const ticks = crossingTime(game, lane)
+  return ticks === ticksPerDay ? '1 day by sea' : ticks * 24 / ticksPerDay + ' hours by sea'
+}
+
 function DiagnosticJourney({ game, events, error, onSail, onTrading }: JourneyProps) {
+  const problem = sailingProblem(game)
   const { location } = game.ship
   if (location.kind === 'sailing') {
-    const total = voyageTicks(location.laneId)
+    const total = location.duration ?? voyageTicks(location.laneId)
     const percent = Math.floor(100 * location.elapsedTicks / total)
     return (
       <div className="harbor sailing">
@@ -182,14 +197,14 @@ function DiagnosticJourney({ game, events, error, onSail, onTrading }: JourneyPr
         <div className="lane">
           <button className="sail" onClick={() => onTrading(true)}><Scale /> Trade</button>
           {departures(game).map(({ laneId, destination }) => (
-            <button key={laneId} className="depart" aria-label={'Sail to ' + ports[destination].name}
+            <button key={laneId} className="depart" disabled={!!problem} aria-label={'Sail to ' + ports[destination].name}
               onClick={() => onSail(destination)}>
               <Sailboat /> Sail to {ports[destination].name}
-              <small>{lanes[laneId].days} day by sea</small>
+              <small>{passageLength(game, laneId)}</small>
             </button>
           ))}
         </div>
-        {error && <p role="alert">{error}</p>}
+        {(error || problem) && <p role="alert">{error || problem}</p>}
       </div>
     </div>
   )
@@ -247,14 +262,14 @@ function Passage({ game, events, error, onSail }: Omit<JourneyProps, 'onTrading'
           <strong><Waves /> Sailing to {ports[location.destination].name}</strong>
           <span>Arrival <GameDate date={eta.date} /> · {eta.time}</span>
         </div>
-        <progress aria-label="Voyage progress" value={location.elapsedTicks} max={voyageTicks(location.laneId)} />
+        <progress aria-label="Voyage progress" value={location.elapsedTicks} max={location.duration ?? voyageTicks(location.laneId)} />
         <small>{game.route?.active ? 'Automatic route · Take manual control in Trade route.' : 'Dock to trade or set a new destination.'}</small>
       </div>
     )
   }
   if (location.kind !== 'docked') return null
 
-  const shortCrew = game.ship.crew < hulls[game.ship.hullId].requiredCrew
+  const problem = sailingProblem(game)
   const routes = departures(game)
   return (
     <div className="passage">
@@ -264,13 +279,13 @@ function Passage({ game, events, error, onSail }: Omit<JourneyProps, 'onTrading'
       </div>
       {summary && <button className="summary-link" onClick={() => setSummaryOpen(true)}>Voyage summary</button>}
       {routes.map(({ laneId, destination }) => (
-        <button key={laneId} className="sail" disabled={shortCrew} aria-label={'Sail to ' + ports[destination].name}
+        <button key={laneId} className="sail" disabled={!!problem} aria-label={'Sail to ' + ports[destination].name}
           onClick={() => onSail(destination)}>
-          <Sailboat /><span>Sail to {ports[destination].name}<small>{lanes[laneId].days} day by sea</small></span>
+          <Sailboat /><span>Sail to {ports[destination].name}<small>{passageLength(game, laneId)}</small></span>
         </button>
       ))}
-      {(error || shortCrew || !routes.length) && <small role="alert">
-        {error || (shortCrew ? 'Hire a full crew before sailing.' : 'No known routes from this port.')}
+      {(error || problem || !routes.length) && <small role="alert">
+        {error || problem || 'No known routes from this port.'}
       </small>}
       {summaryOpen && summary && (
         <GameWindow title="Voyage summary" onClose={() => setSummaryOpen(false)}
@@ -298,7 +313,7 @@ interface HarborProps extends JourneyProps, TimeControlsProps {
   onTrade: (command: TradeCommand) => void
   onBuild: (command: BuildCommand | WorkshopCommand) => void
   bindings: Bindings
-  onPanel: (panel: Panel) => void
+  onPanel: (panel: Panel, portId?: PortId) => void
   onRestart: (scenario: Scenario) => void
   onConfirming: (open: boolean) => void
 }
@@ -386,14 +401,14 @@ export function Harbor({
           <Suspense fallback={<p>Drawing the waterfront…</p>}>
             <Town game={game} portId={visiting} running={!controls.paused && !restart} speed={controls.speed}
               leave={() => { setVisiting(undefined); select('ship') }}
-              storage={() => onPanel('storage')} report={() => setDetails(true)} build={onBuild} error={error} />
+              yard={() => onPanel('yard', visiting)} storage={() => onPanel('storage')} report={() => setDetails(true)} build={onBuild} error={error} />
           </Suspense>
         ) : plain ? (
           <DiagnosticJourney game={game} events={events} error={error} onSail={sail} onTrading={onTrading} />
         ) : (
           <section className={sandbox ? 'overworld sandbox' : 'overworld'} aria-label="Overworld">
             <Suspense fallback={<div className="chart-loading">Drawing the Baltic coast…</div>}>
-              <BalticMap ship={game.ship} bindings={bindings} sandbox={sandbox} selected={selected} fraction={fraction} running={!controls.paused && !restart}
+              <BalticMap otherShips={game.otherShips} ship={game.ship} bindings={bindings} sandbox={sandbox} selected={selected} fraction={fraction} running={!controls.paused && !restart}
                 onSelect={select} onUnavailable={() => setUnavailable(true)} />
             </Suspense>
             <div className="map-brand"><Compass /> Hansa</div>

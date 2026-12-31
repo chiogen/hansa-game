@@ -44,8 +44,11 @@ export const lanes = {
 export type LaneId = keyof typeof lanes
 
 export const hulls = {
-  cog: { name: 'Merchant cog', capacity: 10, requiredCrew: 8 },
+  cog: { name: 'Merchant cog', capacity: 10, requiredCrew: 8, crossing: 30, wear: 3, coins: 125, lumber: 8, days: 4 },
+  snaikka: { name: 'Snaikka', capacity: 7, requiredCrew: 5, crossing: 20, wear: 5, coins: 80, lumber: 5, days: 3 },
 } as const
+
+export type HullId = keyof typeof hulls
 
 export interface Scenario {
   id: string

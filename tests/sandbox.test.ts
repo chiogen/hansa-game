@@ -171,7 +171,7 @@ describe('routes and saves', () => {
 
   it('rejects future formats and incomplete or incompatible state', () => {
     const save = snapshot(newGame(firstVoyage), 1, 0)
-    expect(() => readSnapshot({ ...save, version: 4 })).toThrow(/Unsupported/)
+    expect(() => readSnapshot({ ...save, version: 5 })).toThrow(/Unsupported/)
     expect(() => readSnapshot({ ...save, scenarioVersion: 3 })).toThrow(/Unsupported/)
     expect(() => readSnapshot({})).toThrow(/Damaged/)
     save.game.ship.cargo.grain = 11
@@ -253,7 +253,9 @@ describe('town permits and warehouse construction', () => {
     const done = run(released, 60)
     expect(storageCapacity(done, 'lubeck')).toBe(30)
     expect(done.warehouses.lubeck?.rented).toBe(false)
-    expect(done.cash).toBe(released.cash)
+    expect(done.spending.rent).toBe(released.spending.rent)
+    expect(done.spending.wages - released.spending.wages).toBe(8)
+    expect(done.cash).toBe(released.cash - 8)
   })
 
   it('migrates a version 1 save with rented stock', () => {
@@ -263,7 +265,7 @@ describe('town permits and warehouse construction', () => {
       version: 1, scenarioVersion: 1, savedAt: new Date().toISOString(), fraction: 0, speed: 1,
       game: { ...legacy, warehouses: { lubeck: { stock, cost } } },
     })
-    expect(save.version).toBe(3)
+    expect(save.version).toBe(4)
     expect(save.game.towns.lubeck).toEqual(newGame(firstVoyage).towns.lubeck)
     expect(save.game.warehouses).toEqual(warehouses)
   })

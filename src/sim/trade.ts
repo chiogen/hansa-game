@@ -1,4 +1,5 @@
-import { goods, hulls, type GoodId, type PortId } from '../content/firstVoyage'
+import { availableHold } from './fleet'
+import { goods, type GoodId, type PortId } from '../content/firstVoyage'
 import { usedSlots, type GameState } from './newGame'
 import { storageCapacity, chargeRent } from './warehouse'
 import type { CommandResult } from './commands'
@@ -40,10 +41,14 @@ export function unitPrice(good: GoodId, stock: number, side: TradeOrder['side'])
 }
 
 export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
+  return quote(state, order, false)
+}
+
+function quote(state: GameState, order: TradeOrder, office: boolean): TradeQuote {
   const { ship } = state
   const { shipId, portId, good, side, quantity } = order
-  if (shipId !== ship.id) return { ok: false, reason: 'Select your own ship.' }
-  if (ship.location.kind !== 'docked' || ship.location.portId !== portId) {
+  if (shipId !== (office ? 'office-' + portId : ship.id)) return { ok: false, reason: 'Select your own ship.' }
+  if (!office && (ship.location.kind !== 'docked' || ship.location.portId !== portId)) {
     return { ok: false, reason: 'Dock at this port to trade.' }
   }
   if (!Object.hasOwn(ship.cargo, good) || (side !== 'buy' && side !== 'sell')) {
@@ -58,7 +63,7 @@ export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
   const depot = order.storage === 'warehouse' ? state.warehouses[portId] : undefined
   if (order.storage === 'warehouse' && !depot) return { ok: false, reason: 'Rent a warehouse first.' }
   const held = (depot?.stock ?? ship.cargo)[good]
-  const slots = depot ? storageCapacity(state, portId) - usedSlots(depot.stock) : hulls[ship.hullId].capacity - usedSlots(ship.cargo)
+  const slots = depot ? storageCapacity(state, portId) - usedSlots(depot.stock) : availableHold(state) - usedSlots(ship.cargo)
   if (buying && quantity > stock) return { ok: false, reason: 'Not enough in stock.' }
   if (buying && quantity * goods[good].slots > slots) return { ok: false, reason: 'Not enough cargo space.' }
   if (!buying && quantity > held) return { ok: false, reason: depot ? 'Not enough in storage.' : 'Not enough on board.' }
@@ -79,16 +84,35 @@ export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
 }
 
 export function maxQuantity(state: GameState, order: TradeOrder) {
-  const limit = order.storage === 'warehouse' ? storageCapacity(state, order.portId) : hulls[state.ship.hullId].capacity
+  const limit = order.storage === 'warehouse' ? storageCapacity(state, order.portId) : availableHold(state)
   let quantity = 0
   while (quantity < limit && quoteTrade(state, { ...order, quantity: quantity + 1 }).ok) quantity++
   return quantity
 }
 
 export function executeTrade(state: GameState, { order, expectedTotal }: TradeCommand): CommandResult {
-  const quote = quoteTrade(state, order)
-  if (!quote.ok) return quote
-  const { total, costBasis } = quote
+  return settle(state, order, expectedTotal, false)
+}
+
+export function officeTrade(state: GameState, order: TradeOrder, limit: number): CommandResult {
+  if (!state.offices[order.portId]?.active || order.storage !== 'warehouse') return { ok: false, reason: 'No administrator.' }
+  let quantity = 0, total = 0, reason = 'Price outside limit'
+  while (quantity < order.quantity) {
+    const next = quote(state, { ...order, quantity: quantity+1 }, true)
+    if (!next.ok) { reason = next.reason; break }
+    const price = next.total - total
+    if (order.side === 'buy' ? price > limit : price < limit) break
+    total = next.total
+    quantity++
+  }
+  if (!quantity) return { ok: false, reason }
+  return settle(state, { ...order, quantity }, total, true)
+}
+
+function settle(state: GameState, order: TradeOrder, expectedTotal: number, office: boolean): CommandResult {
+  const result = quote(state, order, office)
+  if (!result.ok) return result
+  const { total, costBasis } = result
   if (total !== expectedTotal) return { ok: false, reason: `Price changed. Review the new total of ${total} coins.` }
 
   const { portId, good, side, quantity } = order

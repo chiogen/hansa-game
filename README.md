@@ -38,7 +38,7 @@ To try construction in a fresh **First voyage** game, follow this route without 
 3. Choose **Build warehouse**, preview a highlighted lot and confirm. Four stored lumber and 30 coins are spent immediately. The ledger counts the construction payment and the purchase cost of the lumber as expenses.
 4. Resume the clock. You can visit another town or sail away during the two-day build. The finished warehouse adds 30 permanent slots. Release the rental when your goods fit in owned storage to stop paying rent.
 
-The ports share one street layout. Shipyard orders are planned for Step 10. Pedestrians follow the streets while the town is visible and the clock is running. Without WebGL, use the building icon in the header to open the port report and choose **Visit** for the lot list.
+The ports share one street layout. Pedestrians follow the streets while the town is visible and the clock is running. Without WebGL, use the building icon in the header to open the port report and choose **Visit** for the lot list.
 
 ## Production and population
 
@@ -70,10 +70,33 @@ For example, build a sawmill, buy three logs through **Trade → Warehouse** and
 
 Routes start at the current dock and cycle through known markets. Actions run in the order shown. Prices apply to each unit, and a load reserve leaves that many units in the local warehouse.
 
+## Commission a second ship
+
+1. In a fresh **First voyage**, buy ten grain in Lübeck. Wait until 5 May, sail to Rostock, sell the grain and buy seven lumber.
+2. Sail home and pause on 7 May. Sell two lumber to fill the local shortage and reach two reputation. Rent a warehouse and unload five lumber.
+3. Choose **Enter town → Shipyard** on the slipway. Confirm the Snaikka order. The yard takes payment and stored lumber immediately. Close the window and run the clock for three days. Check **Order list** for progress.
+4. Open **Fleet** beside the ship name, select Schwalbe 1 and choose **Hire crew**. The first week costs five coins. Close the window to command the ship.
+
+| Hull | Hold | Crew | Crossing | Wear per leg | Coins | Lumber | Build time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merchant cog | 10 | 8 | 24 h | 3% | 125 | 8 | 4 days |
+| Snaikka | 7 | 5 | 16 h | 5% | 80 | 5 | 3 days |
+
+Crew cost one coin per sailor each week. Seewind starts with the first week paid. When funds run short, unpaid sailors leave at the dock. A company with fewer than 40 coins can take a **Harbor job** in Fleet for 40 coins after one day.
+
+At 100% wear the ship must be repaired. Repairs take one day and cost one coin per four percentage points of wear, rounded up. **Upgrade** spends 18 coins and two stored lumber on reinforced planking. Free one slot permanently to reduce wear to 2% for a cog or 3% for a Snaikka. The ship stays docked during repairs, upgrades and harbor work.
+
+## Manage a fleet and trading offices
+
+- Select a ship in **Fleet** to assign its own route. Other ships keep sailing. For a convoy, bring idle ships to the same dock, select the leader and choose **Join convoy** beside each additional vessel.
+- **Convoy route** shares each order across holds, starting with the leader. Ships sail together at the slowest speed. Take manual control, finish the crossing and choose **Split off** from the leader's Fleet view. Each ship keeps its own cargo and purchase costs.
+- Open **Fleet → Offices** while docked with a warehouse, two local reputation and 12 coins. Each office manages one good. Set a reserve, a daily quantity and price limits. Each midnight the administrator earns one coin, buys toward the reserve or sells surplus, checking price limits for every unit. Change the policy remotely or pause it to stop wages.
+- **Ledger** shows route results and company expenses, including rent, wages, shipbuilding, repairs and upgrades. Route profit deducts direct vessel expenses. The company total includes shared costs and harbor job income.
+
 ## Saves, settings and offline play
 
 - Open **Game menu** beside **New Game**. There are three manual slots with one backup each and three rotating daily autosaves. **Load game** lists saved campaigns and their backups. Returning to the site starts paused when saves exist. Select a campaign and resume at your preferred speed.
-- Saves use IndexedDB in the current browser and site, including the port number. **Export game** downloads the current campaign as JSON. **Import file** validates it before asking to replace the running campaign. Save to a slot to keep the imported game. New saves use version 3. Versions 1 and 2 load with existing rentals, cargo and routes intact. Version 2 also preserves permits and ongoing warehouse construction. Older towns start with 100 residents and 12 units each of logs and cloth.
+- Saves use IndexedDB in the current browser and site, including the port number. **Export game** downloads the current campaign as JSON. **Import file** validates it before asking to replace the running campaign. Save to a slot to keep the imported game. New saves use version 4. Versions 1–3 load with existing rentals, cargo and routes intact. Seewind starts with no wear and one paid week after migration. Previous company costs remain in the ledger. Per-ship expense tracking starts on import.
 - In **Settings**, assign a different letter or number to each pan direction and the trade shortcut.
 - For offline play, run `npm run build` then `npm run preview`. Open the preview on localhost while online and let the first download finish. You can then reload the same URL offline and choose **Game menu → Load game**. Close all game tabs to let a downloaded update take effect. Development mode skips the offline cache.
 
@@ -87,8 +110,8 @@ Routes start at the current dock and cycle through known markets. Actions run in
 
 - At **1×** a day lasts 30 seconds. Choose **0.5×**, **2×** or **4×** for 60, 15 or 7.5 seconds.
 - **Pause** freezes time. You can still trade, issue a sailing order or use **Advance one tick** to step through 1/30 of a day. Choose a speed to resume.
-- Hiding the tab or opening **New Game**, **Game menu**, **Warehouses** or **Trade route** suspends the clock. Returning or cancelling restores the previous speed and pause state.
-- All markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the scheduled opening batches, then the production and consumption from the latest observed day.
+- Hiding the tab or opening **New Game**, **Game menu**, **Warehouses**, **Fleet**, **Shipyard** or **Trade route** suspends the clock. Returning or cancelling restores the previous speed and pause state.
+- All markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Reports refresh when ships dock, at midnight where ships are present, and when offices trade. **Daily flow** shows the scheduled opening batches, then the production and consumption from the latest observed day.
 - **New Game** resets the clock, ship and markets. Save first to keep the current campaign.
 
 ## Run locally
@@ -110,7 +133,7 @@ without React or a browser.
 - `npm run typecheck` checks the TypeScript sources and tests.
 - `npm run build` type-checks and writes a production build to `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, camera controls, selection, WebGL fallback, trade confirmations, a complete round trip, storage, route controls, construction, autosave rotation and recovery.
+- `npm run test:e2e` starts Vite on port 5174 and checks desktop and phone layouts, camera controls, selection, WebGL fallback, trade confirmations, a complete round trip, storage, route controls, construction, shipbuilding, convoys, repair, office wages, autosave rotation and recovery.
 - `npm run test:offline` builds the game, serves it on port 4174 and checks a saved crossing and the town view after a network-free reload.
 
 For browser tests, install Chromium once with `npx playwright install chromium`

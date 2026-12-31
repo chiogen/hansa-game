@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Steps 1–9 are implemented. The towns now support municipal production, private logging and milling, household demand, migration and construction permits. Both scenarios have automated tests covering a full unattended year. The first-time player and sandbox playtests still need human feedback. Next is [step 10](#step-10--turn-one-vessel-into-a-fleet).
+**Current status** — Steps 1–10 are implemented. The company can commission and service ships, run independent routes or convoys, and appoint warehouse administrators. Both scenarios have automated tests covering a full unattended year. The first-time player and sandbox playtests still need human feedback. Next is [step 11](#step-11--give-the-seasons-consequences).
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -170,11 +170,11 @@ The player should have enough information to spot the risk. Show how the next un
 
 ## Step 10 — Turn one vessel into a fleet
 
-- [ ] Add a second hull with different capacity, speed, crew needs, durability and cost. Add percentage wear, crew hiring and wages. Let a stranded player take a harbor job to cover a basic repair and minimum crew.
-- [ ] Open the shipyard from its city model. Give it construction, repair, upgrade and order list tabs. Reuse timed construction orders from step 8. Require a local permit, materials, payment and time for a new ship. Display all requirements before confirmation.
-- [ ] Prevent ships under repair or being upgraded from sailing. Try one upgrade such as reinforced planking that slows wear at the cost of cargo space. Reject it if the remaining hold would be too small for the current cargo.
-- [ ] Let ships form a convoy at the same port. Use the slowest vessel's speed and respect each hull's capacity. Add individual ship and convoy assignments to routes.
-- [ ] Unlock trading offices in other ports. Let an administrator manage warehouse buying, selling and reserves. Report all wages, rent, repairs and route results together.
+- [x] Add a second hull with different capacity, speed, crew needs, durability and cost. Add percentage wear, crew hiring and wages. Let a stranded player take a harbor job to cover a basic repair and minimum crew.
+- [x] Open the shipyard from its city model. Give it construction, repair, upgrade and order list tabs. Reuse timed construction orders from step 8. Require a local permit, materials, payment and time for a new ship. Display all requirements before confirmation.
+- [x] Prevent ships under repair or being upgraded from sailing. Try one upgrade such as reinforced planking that slows wear at the cost of cargo space. Reject it if the remaining hold would be too small for the current cargo.
+- [x] Let ships form a convoy at the same port. Use the slowest vessel's speed and respect each hull's capacity. Add individual ship and convoy assignments to routes.
+- [x] Unlock trading offices in other ports. Let an administrator manage warehouse buying, selling and reserves. Report all wages, rent, repairs and route results together.
 
 **Done when** a second ship can be ordered, crewed, assigned, repaired and returned to service. Splitting a convoy preserves each ship's cargo and orders have a single owner.
 

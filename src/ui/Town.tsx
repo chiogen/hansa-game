@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Hammer, MapPin, ScrollText, Warehouse } from 'lucide-react'
+import { Anchor, ArrowLeft, Hammer, MapPin, ScrollText, Warehouse } from 'lucide-react'
 import { goodIds, goods, ports, ticksPerDay, type PortId } from '../content/firstVoyage'
 import { lotIds, lots, lotPopulation, plans, buildings, type Building, type LotId } from '../content/town'
 import type { GameState } from '../sim/newGame'
@@ -14,13 +14,14 @@ interface TownProps {
   running: boolean
   speed: number
   leave: () => void
+  yard: () => void
   storage: () => void
   report: () => void
   build: (command: BuildCommand | WorkshopCommand) => void
   error?: string
 }
 
-export function Town({ game, portId, running, speed, leave, storage, report, build, error }: TownProps) {
+export function Town({ game, portId, running, speed, leave, yard, storage, report, build, error }: TownProps) {
   const town = game.towns[portId]
   const depot = game.warehouses[portId]
   const { location } = game.ship
@@ -66,6 +67,7 @@ export function Town({ game, portId, running, speed, leave, storage, report, bui
     <div className={'town-scene' + (fallback ? ' town-fallback' : '')}>
       <canvas ref={canvas} aria-label={title + ' streets, workshops, homes and shipyard'} />
       <button className="back-map" onClick={leave}><ArrowLeft /> Sea map</button>
+      {!placing && <button className="yard-marker" onClick={yard}><Anchor /> Shipyard</button>}
       {fallback && <p>WebGL unavailable. Use the lot list to plan construction.</p>}
       {placing && available.map(id =>
         <button className="plot" data-lot={id} key={id} aria-label={'Select ' + lots[id].name} aria-pressed={selected === id}

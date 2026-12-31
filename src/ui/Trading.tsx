@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { GameWindow } from './GameWindow'
 import { Coins, Minus, Pause, Play, Plus } from 'lucide-react'
 import { goods, ports, type PortId } from '../content/firstVoyage'
+import { fleet } from '../sim/fleet'
 import type { GameState } from '../sim/newGame'
 import { ticksPerDay } from '../sim/simulation'
 import { maxQuantity, quoteTrade, tradingProfit, unitPrice, type TradeCommand, type TradeOrder } from '../sim/trade'
@@ -146,18 +147,37 @@ function Profit({ amount }: { amount: number }) {
 
 export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () => void }) {
   const profit = tradingProfit(game.ledger)
+  const net = profit + game.jobIncome - game.operatingCosts
+  const vessels = fleet(game)
+  const labels = {
+    wages: 'Crew wages', payroll: 'Workshop wages', administrators: 'Administrator wages', rent: 'Warehouse rent',
+    repairs: 'Repairs', ships: 'New ships', upgrades: 'Upgrades', offices: 'Office fees',
+  }
+  const other = game.operatingCosts - Object.values(game.spending).reduce((sum, n) => sum+n, 0)
   return (
     <GameWindow title="Trade ledger" help="Each sale deducts the original cost of the goods sold. Unsold cargo still has a value and does not count as a loss." onClose={onClose}>
       <div className="accounts">
         <dl className="quote">
           <div><dt>Trading profit</dt><dd><Profit amount={profit} /></dd></div>
+          <div><dt>Harbor jobs</dt><dd>{game.jobIncome} coins</dd></div>
           <div><dt>Operating costs</dt><dd>{game.operatingCosts} coins</dd></div>
-          <div><dt>Net profit</dt><dd><Profit amount={profit - game.operatingCosts} /></dd></div>
+          <div><dt>Net profit</dt><dd><Profit amount={net} /></dd></div>
           {game.tick >= ticksPerDay && <div>
             <dt>Average net profit per day</dt>
-            <dd>{((profit - game.operatingCosts) * ticksPerDay / game.tick).toFixed(1)} coins</dd>
+            <dd>{(net * ticksPerDay / game.tick).toFixed(1)} coins</dd>
           </div>}
         </dl>
+        <details className="costs" open={!!game.operatingCosts}>
+          <summary>Company expenses</summary>
+          <dl className="quote">
+            {(Object.keys(labels) as (keyof typeof labels)[]).map(id => <div key={id}><dt>{labels[id]}</dt><dd>{game.spending[id]} coins</dd></div>)}
+            {!!other && <div><dt>Construction and earlier expenses</dt><dd>{other} coins</dd></div>}
+          </dl>
+        </details>
+        {vessels.map(({ ship, route }) => route && <div key={ship.id}>
+          <strong>{ship.name} · {route.active ? 'On route' : 'Route paused'}</strong>
+          <p>{route.lastTrip ? <>Last loop · {route.lastTrip.revenue} revenue · <Profit amount={route.lastTrip.profit} /> net</> : 'No completed loop'}</p>
+        </div>)}
         <p>Profit counts sold goods only. Partial sales use the average purchase cost.</p>
         {!game.ledger.length && <p>No trades yet. Use Trade while docked to buy your first cargo.</p>}
         <ol>
@@ -171,6 +191,7 @@ export function LedgerWindow({ game, onClose }: { game: GameState, onClose: () =
                 <span>{ports[entry.portId].name}{entry.storage === 'warehouse' && ' warehouse'} · <GameDate date={entry.date} /></span>
                 <span>Balance {entry.cashAfter}</span>
               </div>
+              <small>{vessels.find(v => v.ship.id === entry.shipId)?.ship.name ?? 'Trading office'}</small>
               {entry.side === 'sell' && <div>
                 <span>Cost {entry.costBasis} coins</span>
                 <span>Profit <Profit amount={entry.total - entry.costBasis} /></span>

@@ -154,6 +154,9 @@ export function createTownView(canvas: HTMLCanvasElement, port: PortId, initial:
     camera.top = height/scale/2
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
+    const yard = new THREE.Vector3(0, 0, 9.95).project(camera)
+    canvas.parentElement!.style.setProperty('--yard-x', (yard.x+1)*50+'%')
+    canvas.parentElement!.style.setProperty('--yard-y', (1-yard.y)*50+'%')
     renderer.setSize(width,height,false)
     for (const { id, group } of markers) {
       const pos = group.position.clone().project(camera)

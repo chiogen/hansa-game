@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { goods, portIds, ports, type GoodId, type PortId } from '../content/firstVoyage'
+import { convoy } from '../sim/fleet'
 import type { GameState } from '../sim/newGame'
 import type { RouteAction, RouteCommand, Stop } from '../sim/routes'
 import { ticksPerDay } from '../sim/simulation'
@@ -22,6 +23,7 @@ const example: Stop[] = [
 export function RouteEditor({ game, error, onClose, dispatch }: RouteProps) {
   const { route } = game
   const [stops, setStops] = useState<Stop[]>(route?.stops ?? example)
+  const ships = convoy(game)
   const active = route?.active
   const last = route?.lastTrip
   const known = portIds(game.reports)
@@ -42,6 +44,8 @@ export function RouteEditor({ game, error, onClose, dispatch }: RouteProps) {
   return <GameWindow title="Trade route" onClose={onClose}
     help="The route runs orders from top to bottom at each stop and repeats. Price limits apply to each unit. A load reserve leaves that many units in storage. Take manual control to edit.">
     <div className="management">
+      <strong>{ships.map(ship => ship.name).join(' · ')}</strong>
+      {ships.length > 1 && <p>Convoy orders share each quantity across holds, leader first. All ships sail at the slowest speed.</p>}
       <p>{active ? 'Running · Next stop ' + ports[route.stops[route.next].portId].name :
         docked ? 'Start at the current dock. Only known markets can be automated. The clock stops while editing.' :
         'Close this window and finish the crossing before editing or starting a route.'}</p>

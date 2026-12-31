@@ -167,6 +167,7 @@ it('separates unsold cargo from profit and resets the summary on departure', () 
   const arrived = sail(loaded, 'rostock')
   expect(voyageSummary(arrived)).toMatchObject({ cargoCost: 80, profit: 0 })
   const partial = trade(arrived, 'sell', 'grain', 4, 58)
+  partial.ship.expenses = 2
   partial.operatingCosts = 2
   expect(voyageSummary(partial)).toMatchObject({
     cargoCost: 80, costOfSales: 32, revenue: 58, expenses: 2, profit: 24,
