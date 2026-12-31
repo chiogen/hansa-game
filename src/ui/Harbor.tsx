@@ -1,22 +1,19 @@
 import { useRef, useState } from 'react'
 import {
-  Anchor, CalendarDays, Coins, Compass, PackageOpen, Pause, Play, Plus, Sailboat, ScrollText, StepForward, UsersRound, Waves,
+  Anchor, BookOpen, CalendarDays, Coins, Compass, PackageOpen, Pause, Play, Plus, Sailboat, Scale, ScrollText, StepForward, UsersRound, Waves,
 } from 'lucide-react'
-import { goods, hulls, lanes, ports, type GoodId, type PortId } from '../content/firstVoyage'
+import { goods, hulls, lanes, ports, type PortId } from '../content/firstVoyage'
 import { usedSlots, type GameState } from '../sim/newGame'
 import { departures, ticksPerDay, voyageTicks, type GameEvent } from '../sim/simulation'
 import { speeds, type Speed } from '../app/clock'
-import grain from './grain.svg'
-import lumber from './lumber.svg'
+import { unitPrice, type TradeCommand } from '../sim/trade'
+import { LedgerWindow, TradeWindow } from './Trading'
+import { GameDate, goodIcons, goodIds } from './market'
 
-const goodIcons = { grain, lumber }
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
-
-function GameDate({ date }: { date: string }) {
-  return <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
-}
-
-function Vessel({ ship }: { ship: GameState['ship'] }) {
+function Vessel({ game }: { game: GameState }) {
+  const [showLedger, setShowLedger] = useState(false)
+  const { ship } = game
+  const latest = game.ledger.at(-1)
   const hull = hulls[ship.hullId]
   const used = usedSlots(ship.cargo)
 
@@ -41,17 +38,23 @@ function Vessel({ ship }: { ship: GameState['ship'] }) {
             <span key={i} className={i < used ? 'filled' : ''} />
           )}
         </div>
-        <p>{used === 0 ? 'Hold empty' : Object.keys(goods).map(key => {
-          const id = key as GoodId
-          return ship.cargo[id] ? ship.cargo[id] + ' ' + goods[id].name : ''
-        }).filter(Boolean).join(', ')}</p>
+        <div className="hold">
+          <span>{used === 0 ? 'Hold empty' : goodIds.filter(id => ship.cargo[id])
+            .map(id => ship.cargo[id] + ' ' + goods[id].name).join(', ')}</span>
+          <button onClick={() => setShowLedger(true)}><BookOpen /> Ledger</button>
+        </div>
+        {latest && <p role="status" className="receipt">
+          {latest.side === 'buy' ? 'Bought' : 'Sold'} {latest.quantity} {goods[latest.good].name.toLowerCase()} for {latest.total} coins
+          {latest.side === 'sell' && <> · Profit {latest.total - latest.costBasis}</>}
+        </p>}
+        {showLedger && <LedgerWindow game={game} onClose={() => setShowLedger(false)} />}
       </div>
     </section>
   )
 }
 
 function MarketReports({ reports }: { reports: GameState['reports'] }) {
-  const [daily, setDaily] = useState(false)
+  const [view, setView] = useState('Stock')
   const portIds = Object.keys(reports) as PortId[]
 
   return (
@@ -60,11 +63,12 @@ function MarketReports({ reports }: { reports: GameState['reports'] }) {
         <ScrollText />
         <h2 id="markets">Market reports</h2>
         <div className="switch" role="group" aria-label="Market view">
-          <button aria-pressed={!daily} onClick={() => setDaily(false)}>Stock</button>
-          <button aria-pressed={daily} onClick={() => setDaily(true)}>Daily flow</button>
+          {['Stock', 'Prices', 'Daily flow'].map(label =>
+            <button key={label} aria-pressed={view === label} onClick={() => setView(label)}>{label}</button>
+          )}
         </div>
       </div>
-      <table aria-label={daily ? 'Daily production and consumption' : 'Goods in stock'}>
+      <table aria-label={view === 'Daily flow' ? 'Daily production and consumption' : view === 'Prices' ? 'Buy and sell prices' : 'Goods in stock'}>
         <thead>
           <tr>
             <th scope="col">Goods</th>
@@ -74,20 +78,24 @@ function MarketReports({ reports }: { reports: GameState['reports'] }) {
           </tr>
         </thead>
         <tbody>
-          {(Object.keys(goods) as GoodId[]).map(good => (
+          {goodIds.map(good => (
             <tr key={good}>
               <th scope="row"><img alt="" src={goodIcons[good]} />{goods[good].name}</th>
-              {portIds.map(id => (
-                <td key={id}>{daily ? <>
+              {portIds.map(id => {
+                const stock = reports[id].stock[good]
+                return <td key={id}>{view === 'Daily flow' ? <>
                   <span className="produced">+{ports[id].production[good]}</span>
                   <span className="consumed">−{ports[id].consumption[good]}</span>
-                </> : reports[id].stock[good]}</td>
-              ))}
+                </> : view === 'Prices' ? <>
+                  {stock ? unitPrice(good, stock, 'buy') : '—'} / {unitPrice(good, stock, 'sell')}
+                </> : stock}</td>
+              })}
             </tr>
           ))}
         </tbody>
       </table>
-      {daily && <p className="legend">+ Produced &nbsp; / &nbsp; − Consumed per day</p>}
+      {view === 'Daily flow' && <p className="legend">+ Produced &nbsp; / &nbsp; − Consumed per day</p>}
+      {view === 'Prices' && <p className="legend">Buy / Sell · Coins for the first unit</p>}
     </section>
   )
 }
@@ -125,9 +133,10 @@ interface JourneyProps {
   events: GameEvent[]
   error?: string
   onSail: (destination: PortId) => void
+  onTrading: (open: boolean) => void
 }
 
-function Journey({ game, events, error, onSail }: JourneyProps) {
+function Journey({ game, events, error, onSail, onTrading }: JourneyProps) {
   const { location } = game.ship
   if (location.kind === 'sailing') {
     const total = voyageTicks(location.laneId)
@@ -155,14 +164,16 @@ function Journey({ game, events, error, onSail }: JourneyProps) {
           </div>
           <h1>{ports[location.portId].name}</h1>
         </div>
-        {departures(game).map(({ laneId, destination }) => (
-          <div className="lane" key={laneId}>
-            <button className="sail" onClick={() => onSail(destination)}>
+        <div className="lane">
+          <button className="sail" onClick={() => onTrading(true)}><Scale /> Trade</button>
+          {departures(game).map(({ laneId, destination }) => (
+            <button key={laneId} className="depart" aria-label={'Sail to ' + ports[destination].name}
+              onClick={() => onSail(destination)}>
               <Sailboat /> Sail to {ports[destination].name}
+              <small>{lanes[laneId].days} day by sea</small>
             </button>
-            {lanes[laneId].days} day by sea
-          </div>
-        ))}
+          ))}
+        </div>
         {error && <p role="alert">{error}</p>}
       </div>
     </div>
@@ -170,11 +181,13 @@ function Journey({ game, events, error, onSail }: JourneyProps) {
 }
 
 interface HarborProps extends JourneyProps, TimeControlsProps {
+  trading: boolean
+  onTrade: (command: TradeCommand) => void
   onRestart: () => void
   onConfirming: (open: boolean) => void
 }
 
-export function Harbor({ game, events, error, onSail, onRestart, onConfirming, ...controls }: HarborProps) {
+export function Harbor({ game, events, error, onSail, trading, onTrade, onTrading, onRestart, onConfirming, ...controls }: HarborProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const dayTick = game.tick % ticksPerDay
 
@@ -198,9 +211,13 @@ export function Harbor({ game, events, error, onSail, onRestart, onConfirming, .
         </div>
       </header>
       <main>
-        <Journey game={game} events={events} error={error} onSail={onSail} />
+        <Journey game={game} events={events} error={trading ? undefined : error} onSail={onSail} onTrading={onTrading} />
+        {trading && game.ship.location.kind === 'docked' && (
+          <TradeWindow game={game} portId={game.ship.location.portId} error={error}
+            paused={controls.paused} onPause={controls.onPause} onTrade={onTrade} onClose={() => onTrading(false)} />
+        )}
         <div className="wrap ledger">
-          <Vessel ship={game.ship} />
+          <Vessel game={game} />
           <MarketReports reports={game.reports} />
           {events.map(event => event.type === 'shortage' && (
             <p role="status" key={event.good}>

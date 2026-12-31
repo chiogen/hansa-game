@@ -1,15 +1,17 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { firstVoyage, type PortId } from '../content/firstVoyage'
+import { firstVoyage } from '../content/firstVoyage'
 import { newGame, type GameState } from '../sim/newGame'
-import { advanceTick, applyCommand, type GameEvent } from '../sim/simulation'
+import { advanceTick, applyCommand, type Command, type GameEvent } from '../sim/simulation'
 import { Harbor } from '../ui/Harbor'
 import { createClock, type Speed } from './clock'
 import '../ui/style.css'
+import '../ui/trading.css'
 
 interface Session {
   game: GameState
   events: GameEvent[]
+  trading: boolean
   error?: string
 }
 
@@ -29,7 +31,7 @@ function advance(session: Session, count: number): Session {
 }
 
 function Campaign({ onRestart }: { onRestart: () => void }) {
-  const [session, setSession] = useState<Session>(() => ({ game: newGame(firstVoyage), events: [] }))
+  const [session, setSession] = useState<Session>(() => ({ game: newGame(firstVoyage), events: [], trading: false }))
   const [speed, setSpeed] = useState<Speed>(1)
   const [paused, setPaused] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -47,18 +49,25 @@ function Campaign({ onRestart }: { onRestart: () => void }) {
     }
   }, [clock, speed, paused, confirming])
 
-  function sail(destination: PortId) {
+  function dispatch(command: Command) {
     clock.flush()
     setSession(current => {
-      const result = applyCommand(current.game, { type: 'sail', destination })
-      return result.ok ? { game: result.state, events: [] } : { ...current, error: result.reason }
+      const result = applyCommand(current.game, command)
+      if (!result.ok) return { ...current, error: result.reason }
+      return {
+        game: result.state,
+        events: command.type === 'sail' ? [] : current.events,
+        trading: false,
+      }
     })
   }
 
   return (
     <Harbor
       {...session}
-      onSail={sail}
+      onSail={destination => dispatch({ type: 'sail', destination })}
+      onTrade={dispatch}
+      onTrading={trading => setSession(current => ({ ...current, trading, error: undefined }))}
       onRestart={onRestart}
       onConfirming={setConfirming}
       speed={speed}

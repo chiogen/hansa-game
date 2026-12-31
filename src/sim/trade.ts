@@ -1,0 +1,118 @@
+import { goods, hulls, type GoodId, type PortId } from '../content/firstVoyage'
+import { usedSlots, type GameState } from './newGame'
+import type { CommandResult } from './simulation'
+
+export interface TradeOrder {
+  shipId: string
+  portId: PortId
+  side: 'buy' | 'sell'
+  good: GoodId
+  quantity: number
+}
+
+export interface TradeCommand {
+  type: 'trade'
+  order: TradeOrder
+  expectedTotal: number
+}
+
+export interface TradeEntry extends TradeOrder {
+  date: string
+  tick: number
+  total: number
+  costBasis: number
+  cashAfter: number
+}
+
+type TradeQuote =
+  | { ok: false, reason: string }
+  | { ok: true, total: number, costBasis: number, freeSlots: number, nextPrice: number | null }
+
+// The town prices the unit at the higher of the two stock levels on either
+// side of the transfer. Buying it back from the town adds a one-coin spread.
+export function unitPrice(good: GoodId, stock: number, side: TradeOrder['side']) {
+  const { basePrice, targetStock } = goods[good]
+  const pricedStock = side === 'buy' ? stock : stock + 1
+  const value = basePrice + Math.floor((targetStock - pricedStock) / 2)
+  return Math.min(20, Math.max(3, value)) + (side === 'buy' ? 1 : 0)
+}
+
+export function quoteTrade(state: GameState, order: TradeOrder): TradeQuote {
+  const { ship } = state
+  const { shipId, portId, good, side, quantity } = order
+  if (shipId !== ship.id) return { ok: false, reason: 'Select your own ship.' }
+  if (ship.location.kind !== 'docked' || ship.location.portId !== portId) {
+    return { ok: false, reason: 'Dock at this port to trade.' }
+  }
+  if (!Object.hasOwn(goods, good) || (side !== 'buy' && side !== 'sell')) {
+    return { ok: false, reason: 'Unknown good or trade action.' }
+  }
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    return { ok: false, reason: 'Enter a positive whole quantity.' }
+  }
+
+  const buying = side === 'buy'
+  const stock = state.stocks[portId][good]
+  const held = ship.cargo[good]
+  const slots = hulls[ship.hullId].capacity - usedSlots(ship.cargo)
+  if (buying && quantity > stock) return { ok: false, reason: 'Not enough in stock.' }
+  if (buying && quantity * goods[good].slots > slots) return { ok: false, reason: 'Not enough cargo space.' }
+  if (!buying && quantity > held) return { ok: false, reason: 'Not enough on board.' }
+
+  let total = 0
+  let remaining = stock
+  for (let i = 0; i < quantity; i++) {
+    total += unitPrice(good, remaining, side)
+    remaining += buying ? -1 : 1
+  }
+  if (buying && total > state.cash) return { ok: false, reason: `You need ${total - state.cash} more coins.` }
+
+  // Allocate the average cost in whole coins. The last sale takes the remainder.
+  const costBasis = buying ? total : Math.round(ship.cargoCost[good] * quantity / held)
+  const freeSlots = slots + (buying ? -quantity : quantity) * goods[good].slots
+  const nextPrice = buying && remaining === 0 ? null : unitPrice(good, remaining, side)
+  return { ok: true, total, costBasis, freeSlots, nextPrice }
+}
+
+export function maxQuantity(state: GameState, order: TradeOrder) {
+  const limit = order.side === 'buy' ? hulls[state.ship.hullId].capacity : state.ship.cargo[order.good]
+  let quantity = 0
+  while (quantity < limit && quoteTrade(state, { ...order, quantity: quantity + 1 }).ok) quantity++
+  return quantity
+}
+
+export function executeTrade(state: GameState, { order, expectedTotal }: TradeCommand): CommandResult {
+  const quote = quoteTrade(state, order)
+  if (!quote.ok) return quote
+  const { total, costBasis } = quote
+  if (total !== expectedTotal) return { ok: false, reason: `Price changed. Review the new total of ${total} coins.` }
+
+  const { portId, good, side, quantity } = order
+  const direction = side === 'buy' ? 1 : -1
+  const cash = state.cash - direction * total
+  const { cargo, cargoCost } = state.ship
+  const stock = { ...state.stocks[portId] }
+  stock[good] -= direction * quantity
+  const entry = { ...order, date: state.date, tick: state.tick, total, costBasis, cashAfter: cash }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      cash,
+      ship: {
+        ...state.ship,
+        cargo: { ...cargo, [good]: cargo[good] + direction * quantity },
+        cargoCost: { ...cargoCost, [good]: cargoCost[good] + direction * costBasis },
+      },
+      stocks: { ...state.stocks, [portId]: stock },
+      reports: { ...state.reports, [portId]: { date: state.date, stock: { ...stock } } },
+      ledger: [...state.ledger, entry],
+    },
+  }
+}
+
+export function tradingProfit(ledger: TradeEntry[]) {
+  return ledger.reduce((sum, entry) =>
+    entry.side === 'sell' ? sum + entry.total - entry.costBasis : sum, 0)
+}

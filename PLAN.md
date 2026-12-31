@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Steps 1 and 2 are complete. Run `npm run dev` to sail between Lübeck and Rostock and watch the local markets change. Next is [step 3](#step-3--make-a-trade-worth-thinking-about), which adds trade quotes, purchases, sales and the voyage ledger.
+**Current status** — Steps 1–3 are complete. Run `npm run dev` to buy grain, sail to Rostock, sell the cargo and inspect the ledger. Next is [step 4](#step-4--put-that-voyage-on-the-map), which puts the existing trading loop on a navigable map.
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -81,11 +81,11 @@ Over a two-day round trip each surplus regenerates by four units. A ship carryin
 
 ## Step 3 — Make a trade worth thinking about
 
-- [ ] Give each port a stock, target stock, daily output and daily consumption for each good. Use simple daily amounts until businesses and households take over. Limit consumption to available stock and record unmet demand.
-- [ ] For a first pricing rule, value each unit at `clamp(10 + floor((20 - stock) / 2), 3, 20)` coins. Use stock just before removing the unit or just after adding it. Charge one extra coin when the town sells. This makes reversing a trade cost one coin per unit even when the price changes.
-- [ ] Write one quote function for the preview and the transaction. Price each successive unit against the remaining stock. Validate the entire order again before applying it. If the quote changed, show the new total for confirmation.
-- [ ] Handle trades as one operation. Check ownership, location, stock, funds and cargo space before changing anything. Record quantity, payment and cost basis in a ledger. Track operating costs separately from trading profit.
-- [ ] Show the quantity, total, average unit price, space remaining and recent prices seen elsewhere. Date observations so the player knows how old they are.
+- [x] Give each port a stock, target stock, daily output and daily consumption for each good. Use simple daily amounts until businesses and households take over. Limit consumption to available stock and record unmet demand.
+- [x] For a first pricing rule, value each unit at `clamp(10 + floor((20 - stock) / 2), 3, 20)` coins. Use stock just before removing the unit or just after adding it. Charge one extra coin when the town sells. This makes reversing a trade cost one coin per unit even when the price changes.
+- [x] Write one quote function for the preview and the transaction. Price each successive unit against the remaining stock. Validate the entire order again before applying it. If the quote changed, show the new total for confirmation.
+- [x] Handle trades as one operation. Check ownership, location, stock, funds and cargo space before changing anything. Record quantity, payment and cost basis in a ledger. Track operating costs separately from trading profit.
+- [x] Show the quantity, total, average unit price, space remaining and recent prices seen elsewhere. Date observations so the player knows how old they are.
 
 **Worked test** — Use the starting scenario and trade after each daily update. Sail immediately after buying. Leave wages and fees at zero for this test.
 

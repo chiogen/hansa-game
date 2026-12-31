@@ -1,9 +1,10 @@
 import { goods, hulls, lanes, ports, type GoodId, type LaneId, type PortId } from '../content/firstVoyage'
 import type { GameState, ShipLocation } from './newGame'
+import { executeTrade, type TradeCommand } from './trade'
 
 export const ticksPerDay = 30
 
-export type Command = { type: 'sail', destination: PortId }
+export type Command = { type: 'sail', destination: PortId } | TradeCommand
 export type GameEvent =
   | { type: 'arrival', portId: PortId }
   | { type: 'shortage', portId: PortId, good: GoodId, missing: number }
@@ -24,9 +25,10 @@ export function departures(state: GameState): { laneId: LaneId, destination: Por
   })
 }
 
-type CommandResult = { ok: true, state: GameState } | { ok: false, reason: string }
+export type CommandResult = { ok: true, state: GameState } | { ok: false, reason: string }
 
 export function applyCommand(state: GameState, command: Command): CommandResult {
+  if (command.type === 'trade') return executeTrade(state, command)
   const { ship } = state
   if (ship.location.kind !== 'docked') return { ok: false, reason: 'Already at sea.' }
   if (ship.crew < hulls[ship.hullId].requiredCrew) {
@@ -53,18 +55,20 @@ function moveShip(location: ShipLocation, events: GameEvent[]): ShipLocation {
   return { kind: 'docked', portId: location.destination }
 }
 
-function dailyStocks(stocks: GameState['stocks'], events: GameEvent[]) {
-  const next = structuredClone(stocks)
+function updateMarkets(state: GameState, events: GameEvent[]) {
+  const next = structuredClone(state.stocks)
+  const unmetDemand = structuredClone(state.unmetDemand)
   for (const portId of Object.keys(next) as PortId[]) {
     const port = ports[portId]
     for (const good of Object.keys(goods) as GoodId[]) {
       const available = next[portId][good] + port.production[good]
       const balance = available - port.consumption[good]
       next[portId][good] = Math.max(0, balance)
+      unmetDemand[portId][good] = Math.max(0, -balance)
       if (balance < 0) events.push({ type: 'shortage', portId, good, missing: -balance })
     }
   }
-  return next
+  return { stocks: next, unmetDemand }
 }
 
 export function advanceTick(state: GameState): { state: GameState, events: GameEvent[] } {
@@ -77,7 +81,7 @@ export function advanceTick(state: GameState): { state: GameState, events: GameE
     const date = new Date(state.date)
     date.setUTCDate(date.getUTCDate() + 1)
     next.date = date.toISOString().slice(0, 10)
-    next.stocks = dailyStocks(state.stocks, events)
+    Object.assign(next, updateMarkets(state, events))
   }
 
   // Even a midnight arrival observes the updated market. Remote reports stay dated.

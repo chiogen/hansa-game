@@ -1,4 +1,5 @@
 import { goods, hulls, type GoodId, type Inventory, type LaneId, type PortId, type Scenario } from '../content/firstVoyage'
+import type { TradeEntry } from './trade'
 
 export type ShipLocation =
   | { kind: 'docked', portId: PortId }
@@ -9,10 +10,13 @@ export interface GameState {
   tick: number
   date: string
   cash: number
-  ship: Omit<Scenario['ship'], 'portId'> & { crew: number, location: ShipLocation }
+  ship: Omit<Scenario['ship'], 'portId'> & { crew: number, location: ShipLocation, cargoCost: Inventory }
   knownLanes: LaneId[]
   stocks: Record<PortId, Inventory>
+  unmetDemand: Record<PortId, Inventory>
   reports: Record<PortId, { date: string, stock: Inventory }>
+  ledger: TradeEntry[]
+  operatingCosts: number
 }
 
 export function newGame(scenario: Scenario): GameState {
@@ -20,8 +24,10 @@ export function newGame(scenario: Scenario): GameState {
 
   // A report remembers what the merchant saw, even when the market changes.
   const reports = {} as GameState['reports']
+  const unmetDemand = {} as GameState['unmetDemand']
   for (const port of Object.keys(stocks) as PortId[]) {
     reports[port] = { date: startDate, stock: { ...stocks[port] } }
+    unmetDemand[port] = { grain: 0, lumber: 0 }
   }
 
   return {
@@ -29,10 +35,16 @@ export function newGame(scenario: Scenario): GameState {
     tick: 0,
     date: startDate,
     cash,
-    ship: { ...ship, crew: hulls[ship.hullId].requiredCrew, location: { kind: 'docked', portId } },
+    ship: {
+      ...ship, crew: hulls[ship.hullId].requiredCrew, location: { kind: 'docked', portId },
+      cargoCost: { grain: 0, lumber: 0 },
+    },
     knownLanes: [...knownLanes],
     stocks,
+    unmetDemand,
     reports,
+    ledger: [],
+    operatingCosts: 0,
   }
 }
 
