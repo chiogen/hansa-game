@@ -29,6 +29,8 @@ export const lanes = {
   lubeckRostock: { ports: ['lubeck', 'rostock'], days: 1 },
 } as const satisfies Record<string, { ports: [PortId, PortId], days: number }>
 
+export type LaneId = keyof typeof lanes
+
 export const hulls = {
   cog: { name: 'Merchant cog', capacity: 10, requiredCrew: 8 },
 } as const
@@ -44,7 +46,7 @@ export interface Scenario {
     portId: PortId
     cargo: Inventory
   }
-  knownLanes: readonly (keyof typeof lanes)[]
+  knownLanes: readonly LaneId[]
   stocks: Record<PortId, Inventory>
 }
 

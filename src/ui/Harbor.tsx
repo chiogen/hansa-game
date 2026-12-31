@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import {
-  Anchor, CalendarDays, Coins, Compass, PackageOpen, Plus, Sailboat, ScrollText, UsersRound,
+  Anchor, CalendarDays, Coins, Compass, PackageOpen, Pause, Play, Plus, Sailboat, ScrollText, StepForward, UsersRound, Waves,
 } from 'lucide-react'
 import { goods, hulls, lanes, ports, type GoodId, type PortId } from '../content/firstVoyage'
 import { usedSlots, type GameState } from '../sim/newGame'
+import { departures, ticksPerDay, voyageTicks, type GameEvent } from '../sim/simulation'
+import { speeds, type Speed } from '../app/clock'
 import grain from './grain.svg'
 import lumber from './lumber.svg'
 
@@ -90,54 +92,127 @@ function MarketReports({ reports }: { reports: GameState['reports'] }) {
   )
 }
 
-interface HarborProps {
-  game: GameState
-  onRestart: () => void
+interface TimeControlsProps {
+  speed: Speed
+  paused: boolean
+  onSpeed: (speed: Speed) => void
+  onPause: () => void
+  onStep: () => void
 }
 
-export function Harbor({ game, onRestart }: HarborProps) {
+function TimeControls({ speed, paused, onSpeed, onPause, onStep }: TimeControlsProps) {
+  return (
+    <div className="switch clock" role="group" aria-label="Simulation speed">
+      <button onClick={onPause} aria-label={paused ? 'Resume' : 'Pause'} title={paused ? 'Resume' : 'Pause'}>
+        {paused ? <Play /> : <Pause />}
+      </button>
+      {speeds.map(rate => (
+        <button key={rate} aria-pressed={rate === speed} onClick={() => onSpeed(rate)}>
+          {rate}×
+        </button>
+      ))}
+      {paused && (
+        <button onClick={onStep} aria-label="Advance one tick" title="Advance one tick">
+          <StepForward />
+        </button>
+      )}
+    </div>
+  )
+}
+
+interface JourneyProps {
+  game: GameState
+  events: GameEvent[]
+  error?: string
+  onSail: (destination: PortId) => void
+}
+
+function Journey({ game, events, error, onSail }: JourneyProps) {
+  const { location } = game.ship
+  if (location.kind === 'sailing') {
+    const total = voyageTicks(location.laneId)
+    const percent = Math.floor(100 * location.elapsedTicks / total)
+    return (
+      <div className="harbor sailing">
+        <div className="wrap">
+          <div className="eyebrow"><Waves /> Sailing to</div>
+          <h1>{ports[location.destination].name}</h1>
+          <div className="voyage">
+            <div className="lane">From {ports[location.origin].name}<span>{percent}%</span></div>
+            <progress aria-label="Voyage progress" value={location.elapsedTicks} max={total} />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="harbor">
+      <div className="wrap">
+        <div aria-live="polite">
+          <div className="eyebrow"><Anchor />
+            {events.some(event => event.type === 'arrival') ? 'Arrived in' : 'Docked in'}
+          </div>
+          <h1>{ports[location.portId].name}</h1>
+        </div>
+        {departures(game).map(({ laneId, destination }) => (
+          <div className="lane" key={laneId}>
+            <button className="sail" onClick={() => onSail(destination)}>
+              <Sailboat /> Sail to {ports[destination].name}
+            </button>
+            {lanes[laneId].days} day by sea
+          </div>
+        ))}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </div>
+  )
+}
+
+interface HarborProps extends JourneyProps, TimeControlsProps {
+  onRestart: () => void
+  onConfirming: (open: boolean) => void
+}
+
+export function Harbor({ game, events, error, onSail, onRestart, onConfirming, ...controls }: HarborProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const currentPort = game.ship.portId
+  const dayTick = game.tick % ticksPerDay
 
   return (
     <>
       <header>
         <div className="wrap toolbar">
           <div className="brand"><Compass />Hansa</div>
-          <div className="readout"><CalendarDays /><GameDate date={game.date} /></div>
+          <div className="readout date">
+            <CalendarDays /><GameDate date={game.date} />
+            <progress aria-label="Day progress" value={dayTick} max={ticksPerDay} />
+          </div>
+          <TimeControls {...controls} />
           <div className="readout"><Coins />{game.cash} coins</div>
-          <button className="new-game" onClick={() => dialog.current?.showModal()}>
+          <button className="new-game" onClick={() => {
+            dialog.current?.showModal()
+            onConfirming(true)
+          }}>
             <Plus /> New Game
           </button>
         </div>
       </header>
       <main>
-        <div className="harbor">
-          <div className="wrap">
-            <div className="eyebrow"><Anchor /> Docked in</div>
-            <h1>{ports[currentPort].name}</h1>
-            {game.knownLanes.map(id => {
-              const lane = lanes[id]
-              const destination = lane.ports.find(port => port !== currentPort)
-              if (!destination || !lane.ports.includes(currentPort)) return null
-              return (
-                <p className="lane" key={id}>
-                  <span className="route" aria-hidden="true" />
-                  {ports[destination].name} · {lane.days} day by sea
-                </p>
-              )
-            })}
-          </div>
-        </div>
+        <Journey game={game} events={events} error={error} onSail={onSail} />
         <div className="wrap ledger">
           <Vessel ship={game.ship} />
           <MarketReports reports={game.reports} />
+          {events.map(event => event.type === 'shortage' && (
+            <p role="status" key={event.good}>
+              {ports[event.portId].name} needed {event.missing} more {goods[event.good].name.toLowerCase()} today.
+            </p>
+          ))}
         </div>
       </main>
-      <dialog ref={dialog} aria-labelledby="restart-title">
+      <dialog ref={dialog} aria-labelledby="restart-title" onCancel={() => onConfirming(false)}>
         <h2 id="restart-title">Start a new game?</h2>
         <p>Your current game will be reset to the first day.</p>
-        <form method="dialog">
+        <form method="dialog" onSubmit={() => onConfirming(false)}>
           <button>Cancel</button>
           <button className="new-game" type="button" onClick={onRestart}>Start new game</button>
         </form>

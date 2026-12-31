@@ -1,20 +1,78 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { firstVoyage } from '../content/firstVoyage'
-import { newGame } from '../sim/newGame'
+import { firstVoyage, type PortId } from '../content/firstVoyage'
+import { newGame, type GameState } from '../sim/newGame'
+import { advanceTick, applyCommand, type GameEvent } from '../sim/simulation'
 import { Harbor } from '../ui/Harbor'
+import { createClock, type Speed } from './clock'
 import '../ui/style.css'
 
-function App() {
-  const [game, setGame] = useState(() => newGame(firstVoyage))
-  const [session, setSession] = useState(0)
+interface Session {
+  game: GameState
+  events: GameEvent[]
+  error?: string
+}
 
-  function restart() {
-    setGame(newGame(firstVoyage))
-    setSession(previous => previous + 1)
+function advance(session: Session, count: number): Session {
+  let { game, events } = session
+  for (let i = 0; i < count; i++) {
+    const result = advanceTick(game)
+    // Keep local notices visible until the next day or departure.
+    if (game.date !== result.state.date) events = []
+    game = result.state
+    const { location } = game.ship
+    if (location.kind === 'docked') {
+      events = events.concat(result.events.filter(event => event.portId === location.portId))
+    }
+  }
+  return { ...session, game, events }
+}
+
+function Campaign({ onRestart }: { onRestart: () => void }) {
+  const [session, setSession] = useState<Session>(() => ({ game: newGame(firstVoyage), events: [] }))
+  const [speed, setSpeed] = useState<Speed>(1)
+  const [paused, setPaused] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [clock] = useState(() => createClock(ticks => setSession(s => advance(s, ticks))))
+
+  useEffect(() => {
+    function syncClock() {
+      clock.setRate(document.hidden || paused || confirming ? 0 : speed)
+    }
+    syncClock()
+    document.addEventListener('visibilitychange', syncClock)
+    return () => {
+      document.removeEventListener('visibilitychange', syncClock)
+      clock.setRate(0)
+    }
+  }, [clock, speed, paused, confirming])
+
+  function sail(destination: PortId) {
+    clock.flush()
+    setSession(current => {
+      const result = applyCommand(current.game, { type: 'sail', destination })
+      return result.ok ? { game: result.state, events: [] } : { ...current, error: result.reason }
+    })
   }
 
-  return <Harbor key={session} game={game} onRestart={restart} />
+  return (
+    <Harbor
+      {...session}
+      onSail={sail}
+      onRestart={onRestart}
+      onConfirming={setConfirming}
+      speed={speed}
+      paused={paused}
+      onPause={() => setPaused(!paused)}
+      onSpeed={value => { setSpeed(value); setPaused(false) }}
+      onStep={() => { if (paused) setSession(s => advance(s, 1)) }}
+    />
+  )
+}
+
+function App() {
+  const [session, setSession] = useState(0)
+  return <Campaign key={session} onRestart={() => setSession(previous => previous + 1)} />
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

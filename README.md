@@ -1,9 +1,15 @@
 # Hansa
 
 A single-player Hanseatic trading game built with React, TypeScript and Vite.
-[Step 1 of the roadmap](PLAN.md) opens a new game in Lübeck. Switch between
-**Stock** and **Daily flow** to compare the ports. **New Game** restores the
-initial state. Time, sailing and trading are planned for later steps.
+[Step 2 of the roadmap](PLAN.md) starts in Lübeck on 1 May 1370. Select
+**Sail to Rostock** to depart. The return voyage is available as soon as you dock.
+Each crossing takes one game day. Trading comes in step 3.
+
+- At **1×** a day lasts 30 seconds. Choose **0.5×**, **2×** or **4×** for 60, 15 or 7.5 seconds.
+- **Pause** freezes time. You can still issue a sailing order or use **Advance one tick** to step through 1/30 of a day. Choose a speed to resume.
+- Hiding the tab or opening **New Game** suspends the clock. Returning or cancelling restores the previous speed and pause state.
+- Both markets produce and consume goods at midnight. **Stock** shows the last observed quantities and dates. Only the port where you dock updates its report. **Daily flow** shows the planned production and consumption.
+- **New Game** resets the clock, ship and markets. Progress is in memory until saves are added in step 5.
 
 ## Run locally
 

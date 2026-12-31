@@ -70,13 +70,15 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
 .new-game:hover { background: #d3a85525; border-color: var(--gold) }
 .new-game svg { width: 19px; height: 19px }
 
+.harbor.sailing { --scene: url('./sea.webp') }
 .harbor {
+  --scene: url('./lubeck.webp');
   display: flex;
   min-height: clamp(315px, 32vw, 530px);
   background:
     linear-gradient(0deg, #0a161e, transparent 26%),
     linear-gradient(90deg, #08151eef, #08151e99 25%, transparent 52%),
-    url('./lubeck.webp') center / cover;
+    var(--scene) center / cover;
   text-shadow: 0 2px 10px #06121d;
 }
 .eyebrow {
@@ -93,19 +95,40 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
   background: linear-gradient(90deg, var(--brass), transparent);
 }
 h1 { font-size: clamp(62px, 6.3vw, 104px); line-height: 1.25 }
-.lane { font-size: 20px; font-weight: 500 }
-.route { width: 49px; border-top: 1px dashed var(--gold); position: relative; margin-inline: 4px }
-.route::before, .route::after {
-  content: '';
-  position: absolute;
-  height: 7px;
-  width: 7px;
-  left: -4px;
-  top: -4px;
-  background: var(--gold);
-  transform: rotate(45deg);
+.lane { font-size: 18px; font-weight: 500; margin-top: 12px }
+.sail {
+  background: linear-gradient(#f5d399, #dcb06a);
+  border: 1px solid #fbd693;
+  color: #0c1921;
+  border-radius: 4px;
+  padding: 11px 18px;
+  font-weight: 650;
+  gap: 9px;
+  box-shadow: 0 3px 14px #0005;
 }
-.route::after { left: auto; right: -4px }
+.sail svg { color: inherit; width: 21px; height: 21px }
+.sail:hover { background: #ffe4ac; color: #0c1921 }
+.voyage { width: min(320px, 100%) }
+.voyage .lane { justify-content: space-between }
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: none;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #36474f;
+}
+progress::-webkit-progress-bar { background: #36474f }
+progress::-webkit-progress-value { background: var(--gold) }
+progress::-moz-progress-bar { background: var(--gold) }
+.voyage progress { margin-top: 12px; box-shadow: 0 0 0 1px #08151e }
+.date { position: relative; white-space: nowrap }
+.date progress { position: absolute; top: calc(100% + 5px); height: 3px }
+.switch.clock { margin: 0 }
+.switch.clock button { padding: 6px 11px; min-height: 34px; font-size: 16px }
+.clock svg { width: 18px; height: 18px; fill: currentColor; color: var(--gold) }
 
 .ledger {
   display: grid;
@@ -168,6 +191,13 @@ dialog::backdrop { background: #020910bf }
 dialog p { margin: 12px 0 24px; font-size: 18px }
 form { display: flex; justify-content: flex-end; gap: 12px }
 
+@media (max-width: 1120px) {
+  .toolbar { gap: 16px }
+  .brand { font-size: 26px; gap: 8px }
+  .switch.clock button { padding-inline: 8px }
+  .readout { font-size: 17px; gap: 6px }
+  .new-game { padding-inline: 11px }
+}
 @media (max-width: 1050px) {
   .wrap { width: 93% }
   .ledger { gap: 16px }
@@ -186,7 +216,9 @@ form { display: flex; justify-content: flex-end; gap: 12px }
   .ledger { padding-bottom: 16px }
 }
 @media (max-width: 840px) {
-  .toolbar { gap: 18px }
+  .toolbar { height: auto; padding: 10px 0; gap: 12px; flex-wrap: wrap }
+  .switch.clock { order: 2; width: 100%; max-width: 100% }
+  .switch.clock button { flex: 1; justify-content: center }
   .brand { font-size: 25px; gap: 6px }
   .brand svg { width: 31px }
   .readout { font-size: 16px; gap: 6px }
@@ -198,24 +230,26 @@ form { display: flex; justify-content: flex-end; gap: 12px }
 }
 @media (max-width: 660px) {
   .toolbar { flex-wrap: wrap; height: auto; padding: 12px 0; gap: 12px }
-  .brand { width: 54% }
+  .brand { width: auto }
   .new-game { font-size: 15px; padding: 8px 12px }
   .readout { order: 1; width: 46% }
   .readout svg { width: 18px; height: 18px }
-  .readout + .readout { justify-content: end; margin-left: auto }
+  .readout:not(.date) { justify-content: end; margin-left: auto }
   .harbor {
     min-height: 260px;
     background-position: 54% center;
     background-image:
       linear-gradient(0deg, #0a161e, #08151e88 33%, transparent 75%),
       linear-gradient(90deg, #08151e88, transparent 70%),
-      url('./lubeck.webp');
+      var(--scene);
   }
   .harbor .wrap { margin-bottom: 16px }
   h1 { font-size: 46px }
   .eyebrow { font-size: 12px; gap: 7px }
   .eyebrow svg { width: 17px; height: 17px }
   .lane, .stat, .hull { font-size: 16px }
+  .sail { padding: 9px; gap: 6px }
+  .lane { gap: 9px; margin-top: 6px }
   .markets .panel-heading { flex-wrap: wrap }
   .switch { width: 100% }
   .switch button { flex: 1; justify-content: center }

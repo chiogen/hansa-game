@@ -8,7 +8,7 @@ describe('first voyage', () => {
     expect(game).toEqual(newGame(firstVoyage))
     expect(game).toMatchObject({
       date: '1370-05-01', tick: 0, cash: 100,
-      ship: { id: 'seewind', portId: 'lubeck', cargo: { grain: 0, lumber: 0 } },
+      ship: { id: 'seewind', location: { kind: 'docked', portId: 'lubeck' }, cargo: { grain: 0, lumber: 0 } },
       knownLanes: ['lubeckRostock'],
       stocks: {
         lubeck: { grain: 30, lumber: 10 },
@@ -32,7 +32,7 @@ describe('first voyage', () => {
     const other = newGame(firstVoyage)
 
     game.ship.cargo.grain = 5
-    game.ship.portId = 'rostock'
+    game.ship.location = { kind: 'docked', portId: 'rostock' }
     game.stocks.lubeck.grain -= 5
     game.knownLanes.pop()
     game.date = '1370-05-02'

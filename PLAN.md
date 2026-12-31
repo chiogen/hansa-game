@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Current status** — Step 1 is complete. Run `npm run dev` to inspect the two-port starting scenario. Next is [step 2](#step-2--make-time-and-travel-predictable), which adds the clock and a voyage to Rostock. Aim for the [small sandbox](#step-7--automate-a-route-the-player-already-understands) as the first version worth keeping.
+**Current status** — Steps 1 and 2 are complete. Run `npm run dev` to sail between Lübeck and Rostock and watch the local markets change. Next is [step 3](#step-3--make-a-trade-worth-thinking-about), which adds trade quotes, purchases, sales and the voyage ledger.
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -71,11 +71,11 @@ Over a two-day round trip each surplus regenerates by four units. A ship carryin
 
 ## Step 2 — Make time and travel predictable
 
-- [ ] Use 30 simulation ticks per day. At 1×, advance one tick per real second. Accumulate elapsed time for 0.5×, 1×, 2× and 4×. Add pause and a single-tick debug control. Pause when the tab is hidden for the first version.
-- [ ] Apply player commands in the order received between ticks. Each tick advances the clock, moves ships and resolves arrivals. On every 30th tick, produce goods and then consume them. Refresh local market reports, run any due route orders from step 7, then publish events to the UI. An arrival at midnight must see the new day's prices.
-- [ ] Represent a voyage with origin, destination, lane and progress. Validate departure, including crew and docking status. Disable port trades at sea. Use straight test lanes over open water now and connected waypoints for later coastlines.
-- [ ] Run the journey with buttons and a progress indicator before adding the map.
-- [ ] Test the boundary explicitly. Depart at tick 0, reject another departure at tick 29, dock exactly once at tick 30 and allow the return trip. Confirm that switching speeds in transit preserves the distance already traveled.
+- [x] Use 30 simulation ticks per day. At 1×, advance one tick per real second. Accumulate elapsed time for 0.5×, 1×, 2× and 4×. Add pause and a single-tick debug control. Pause when the tab is hidden for the first version.
+- [x] Apply player commands in the order received between ticks. Each tick advances the clock, moves ships and resolves arrivals. On every 30th tick, produce goods and then consume them. Refresh local market reports, run any due route orders from step 7, then publish events to the UI. An arrival at midnight must see the new day's stock for pricing in step 3.
+- [x] Represent a voyage with origin, destination, lane and progress. Validate departure, including crew and docking status. Keep the docked port ID unavailable at sea so port trades in step 3 can require a docked ship. Use straight test lanes over open water now and connected waypoints for later coastlines.
+- [x] Run the journey with buttons and a progress indicator before adding the map.
+- [x] Test the boundary explicitly. Depart at tick 0, reject another departure at tick 29, dock exactly once at tick 30 and allow the return trip. Confirm that switching speeds in transit preserves the distance already traveled.
 
 **Done when** a one-day test voyage takes 60, 30, 15 and 7.5 real seconds at the four speeds. Pausing mid-voyage freezes progress. The same commands at the same ticks yield the same final state at every speed.
 
