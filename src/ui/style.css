@@ -1,0 +1,227 @@
+@font-face {
+  font-family: Cinzel;
+  font-weight: 600;
+  src: url('@fontsource/cinzel/files/cinzel-latin-600-normal.woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Sans';
+  font-weight: 200 900;
+  src: url('@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2');
+  font-display: swap;
+}
+
+:root {
+  font-family: 'Source Sans', sans-serif;
+  color: #f7eedc;
+  background: #0a161e;
+  --gold: #e6bd77;
+  --muted: #a4b4bb;
+  --line: #ffffff20;
+  --brass: #ae8c54;
+  font-variant-numeric: tabular-nums;
+}
+
+body, h1, h2, p { margin: 0 }
+* { box-sizing: border-box }
+svg { flex-shrink: 0; stroke-width: 1.65; color: var(--gold) }
+.wrap { width: min(1140px, 88%); margin: auto }
+header { background: #0c1921; border-bottom: 1px solid var(--brass) }
+.toolbar, .brand, .readout, button, .eyebrow, .lane, .panel-heading, .stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar { height: 80px; gap: clamp(24px, 3.5vw, 58px) }
+.brand, h1, h2 {
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 600;
+}
+.brand {
+  margin-right: auto;
+  font-size: 32px;
+  color: var(--gold);
+  letter-spacing: .13em;
+}
+.brand svg { width: 39px; height: 39px; stroke-width: 1.25 }
+.readout { font-size: 19px; font-weight: 500; gap: 10px }
+.readout svg { width: 22px }
+button {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: var(--muted);
+  border: 0;
+  padding: 8px 14px;
+}
+button:hover { color: white; background: #ffffff09 }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
+.new-game {
+  border: 1px solid var(--brass);
+  color: var(--gold);
+  background: #d3a8550c;
+  border-radius: 4px;
+  gap: 8px;
+  padding: 9px 18px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.new-game:hover { background: #d3a85525; border-color: var(--gold) }
+.new-game svg { width: 19px; height: 19px }
+
+.harbor {
+  display: flex;
+  min-height: clamp(315px, 32vw, 530px);
+  background:
+    linear-gradient(0deg, #0a161e, transparent 26%),
+    linear-gradient(90deg, #08151eef, #08151e99 25%, transparent 52%),
+    url('./lubeck.webp') center / cover;
+  text-shadow: 0 2px 10px #06121d;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: .23em;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gold);
+}
+.eyebrow::after {
+  content: '';
+  width: 100px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--brass), transparent);
+}
+h1 { font-size: clamp(62px, 6.3vw, 104px); line-height: 1.25 }
+.lane { font-size: 20px; font-weight: 500 }
+.route { width: 49px; border-top: 1px dashed var(--gold); position: relative; margin-inline: 4px }
+.route::before, .route::after {
+  content: '';
+  position: absolute;
+  height: 7px;
+  width: 7px;
+  left: -4px;
+  top: -4px;
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+.route::after { left: auto; right: -4px }
+
+.ledger {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 26px;
+  padding: 12px 0 48px;
+}
+.panel, dialog {
+  background: linear-gradient(120deg, #162934, #101f29);
+  border: 1px solid #465054;
+  border-radius: 6px;
+  box-shadow: 0 12px 28px #0002;
+}
+.panel-heading {
+  min-height: 74px;
+  padding: 12px 26px;
+  border-bottom: 1px solid #90754988;
+}
+.panel-heading > svg { width: 27px; height: 27px }
+h2 { font-size: 23px; letter-spacing: .015em }
+.hull { color: var(--muted); margin-left: auto; font-size: 17px }
+.manifest { padding: 0 27px 22px }
+.stat { font-size: 19px; color: #dbe1df; padding: 19px 0 14px }
+.stat:first-child { border-bottom: 1px solid var(--line); padding-bottom: 19px }
+.stat svg { width: 21px; color: var(--muted) }
+.stat strong { margin-left: auto; font-weight: 600; color: #faf3e6 }
+.slots { display: flex; gap: 6px }
+.slots span {
+  flex: 1;
+  height: 22px;
+  border-radius: 2px;
+  background: #0b1821;
+  border: 1px solid #40525a;
+}
+.slots .filled { background: var(--gold) }
+.manifest p, .legend { color: var(--muted); margin-top: 9px }
+.switch {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  background: #0a171f;
+  border: 1px solid #374850;
+  border-radius: 5px;
+}
+.switch button { border-radius: 3px; font-size: 15px; font-weight: 600; padding: 5px 15px }
+.switch [aria-pressed=true] { background: #34444a; color: #ffda96 }
+table { width: calc(100% - 52px); margin: 0 auto 10px; border-collapse: collapse; table-layout: fixed }
+th, td { padding: 0; text-align: center; font-weight: 500; font-size: 19px }
+th:first-child { text-align: left }
+thead th { padding: 12px 0; color: var(--gold); font-weight: 600; font-size: 17px }
+th time { display: block; color: var(--muted); font-size: 14px; font-weight: 400 }
+tbody tr { height: 61px; border-top: 1px solid var(--line) }
+th img { width: 38px; vertical-align: middle; margin-right: 14px }
+td { font-size: 21px; font-weight: 600 }
+.produced { color: #8bd1ac; margin-right: 12px }
+.consumed { color: #f1997e }
+.legend { margin: 0 26px 16px; text-align: right }
+dialog { padding: 30px; color: inherit; max-width: 90% }
+dialog::backdrop { background: #020910bf }
+dialog p { margin: 12px 0 24px; font-size: 18px }
+form { display: flex; justify-content: flex-end; gap: 12px }
+
+@media (max-width: 1050px) {
+  .wrap { width: 93% }
+  .ledger { gap: 16px }
+  .panel-heading { padding-inline: 16px; gap: 8px }
+  h2 { font-size: 20px }
+  .manifest { padding-inline: 16px }
+  .switch button { padding-inline: 10px }
+  table { width: calc(100% - 32px) }
+}
+@media (min-width: 841px) and (max-height: 920px) {
+  .toolbar { height: 68px }
+  .harbor {
+    min-height: clamp(250px, 100svh - 390px, 32vw);
+    background-position: center 38%;
+  }
+  .ledger { padding-bottom: 16px }
+}
+@media (max-width: 840px) {
+  .toolbar { gap: 18px }
+  .brand { font-size: 25px; gap: 6px }
+  .brand svg { width: 31px }
+  .readout { font-size: 16px; gap: 6px }
+  .ledger { grid-template-columns: 1fr }
+  .panel-heading { min-height: 62px }
+  .harbor { min-height: 285px }
+  .manifest { padding-bottom: 16px }
+  .stat, .stat:first-child { padding: 12px 0 }
+}
+@media (max-width: 660px) {
+  .toolbar { flex-wrap: wrap; height: auto; padding: 12px 0; gap: 12px }
+  .brand { width: 54% }
+  .new-game { font-size: 15px; padding: 8px 12px }
+  .readout { order: 1; width: 46% }
+  .readout svg { width: 18px; height: 18px }
+  .readout + .readout { justify-content: end; margin-left: auto }
+  .harbor {
+    min-height: 260px;
+    background-position: 54% center;
+    background-image:
+      linear-gradient(0deg, #0a161e, #08151e88 33%, transparent 75%),
+      linear-gradient(90deg, #08151e88, transparent 70%),
+      url('./lubeck.webp');
+  }
+  .harbor .wrap { margin-bottom: 16px }
+  h1 { font-size: 46px }
+  .eyebrow { font-size: 12px; gap: 7px }
+  .eyebrow svg { width: 17px; height: 17px }
+  .lane, .stat, .hull { font-size: 16px }
+  .markets .panel-heading { flex-wrap: wrap }
+  .switch { width: 100% }
+  .switch button { flex: 1; justify-content: center }
+  th img { width: 25px; margin-right: 4px }
+  th, td, thead th { font-size: 16px }
+  th time { font-size: 12px }
+  tbody tr { height: 50px }
+  .produced { margin-right: 6px }
+}

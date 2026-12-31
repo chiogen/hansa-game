@@ -4,7 +4,7 @@
 
 [CONTEXT.md](CONTEXT.md) is the original idea list. This roadmap groups that work by dependency for an original Hanseatic trading game. The towns, numbers, rules and milestones below are proposed starting points. Check off a step when it works and its tests pass.
 
-**Start here** — The project has a starter npm package and no playable build yet. Begin with [step 1](#step-1--set-up-the-smallest-testable-game). Aim for the [small sandbox](#step-7--automate-a-route-the-player-already-understands) as the first version worth keeping. It lets you discover, exploit and eventually exhaust a trading opportunity without having to build a single city street.
+**Current status** — Step 1 is complete. Run `npm run dev` to inspect the two-port starting scenario. Next is [step 2](#step-2--make-time-and-travel-predictable), which adds the clock and a voyage to Rostock. Aim for the [small sandbox](#step-7--automate-a-route-the-player-already-understands) as the first version worth keeping.
 
 | Milestone | Steps in order | Decision before expanding |
 | --- | --- | --- |
@@ -43,11 +43,11 @@ Keep the simulation independent of the currently selected town, camera position 
 
 ## Step 1 — Set up the smallest testable game
 
-- [ ] Convert the starter npm package to a Vite TypeScript application. Replace the placeholder test command. Add development, type-check, test and production build scripts. Use Vitest for simulation tests and Playwright for browser journeys.
-- [ ] Define the starting scenario in data. Start on 1 May 1370 in Lübeck with 100 coins, one fully crewed ship, 10 empty cargo slots and a known one-day lane to Rostock. Each unit takes one slot.
-- [ ] Give each entity a stable ID. Keep definitions such as hull capacity separate from changing values such as cargo and location.
-- [ ] Implement `newGame` and test that changing the ship's cargo in one game leaves another game and its scenario definition untouched.
-- [ ] Add a plain New Game button and a screen showing the date, cash, docked ship, cargo and both market stocks. Starting again must reset every value. Create the folders below as their first features are added.
+- [x] Convert the starter npm package to a Vite TypeScript application. Replace the placeholder test command. Add development, type-check, test and production build scripts. Use Vitest for simulation tests and Playwright for browser journeys.
+- [x] Define the starting scenario in data. Start on 1 May 1370 in Lübeck with 100 coins, one fully crewed ship, 10 empty cargo slots and a known one-day lane to Rostock. Each unit takes one slot.
+- [x] Give each entity a stable ID. Keep definitions such as hull capacity separate from changing values such as cargo and location.
+- [x] Implement `newGame` and test that changing the ship's cargo in one game leaves another game and its scenario definition untouched.
+- [x] Add a plain New Game button and a screen showing the date, cash, docked ship, cargo and both market stocks. Starting again must reset every value. Create the folders below as their first features are added.
 
 | Folder | Responsibility |
 | --- | --- |
